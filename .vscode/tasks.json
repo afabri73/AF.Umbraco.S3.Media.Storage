@@ -2,6 +2,31 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "build all hosts",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/src/AF.Umbraco.S3.Media.Storage.sln",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:Summary;ErrorsOnly",
+        "/v:minimal",
+        "/bl:${workspaceFolder}/_artifacts/msbuild/Solution.binlog",
+        "/flp:logfile=${workspaceFolder}/_artifacts/msbuild/Solution.log;verbosity=minimal"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$msCompile",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PATH": "/usr/local/share/dotnet:${env:PATH}"
+        }
+      }
+    },
+    {
       "label": "build Umbraco.Cms.15.x",
       "type": "process",
       "command": "dotnet",
@@ -11,8 +36,8 @@
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:Summary;ErrorsOnly",
         "/v:minimal",
-        "/bl:${workspaceFolder}/msbuild.binlog",
-        "/flp:logfile=${workspaceFolder}/msbuild.log;verbosity=diagnostic"
+        "/bl:${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.15.x.binlog",
+        "/flp:logfile=${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.15.x.log;verbosity=minimal"
       ],
       "problemMatcher": "$msCompile",
       "options": {
@@ -32,8 +57,8 @@
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:Summary;ErrorsOnly",
         "/v:minimal",
-        "/bl:${workspaceFolder}/msbuild.binlog",
-        "/flp:logfile=${workspaceFolder}/msbuild.log;verbosity=diagnostic"
+        "/bl:${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.16.x.binlog",
+        "/flp:logfile=${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.16.x.log;verbosity=minimal"
       ],
       "problemMatcher": "$msCompile",
       "options": {
@@ -53,8 +78,8 @@
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:Summary;ErrorsOnly",
         "/v:minimal",
-        "/bl:${workspaceFolder}/msbuild.binlog",
-        "/flp:logfile=${workspaceFolder}/msbuild.log;verbosity=diagnostic"
+        "/bl:${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.17.x.binlog",
+        "/flp:logfile=${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.17.x.log;verbosity=minimal"
       ],
       "problemMatcher": "$msCompile",
       "options": {
@@ -74,13 +99,9 @@
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:Summary;ErrorsOnly",
         "/v:minimal",
-        "/bl:${workspaceFolder}/msbuild.binlog",
-        "/flp:logfile=${workspaceFolder}/msbuild.log;verbosity=diagnostic"
+        "/bl:${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.18.x.binlog",
+        "/flp:logfile=${workspaceFolder}/_artifacts/msbuild/Umbraco.Cms.18.x.log;verbosity=minimal"
       ],
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      },
       "problemMatcher": "$msCompile",
       "options": {
         "cwd": "${workspaceFolder}",

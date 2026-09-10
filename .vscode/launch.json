@@ -6,7 +6,7 @@
       "type": "dotnet",
       "request": "launch",
       "projectPath": "${workspaceFolder}/src/Umbraco.Cms.15.x/Umbraco.Cms.15.x.csproj",
-      "preLaunchTask": "build Umbraco.Cms.15.x"
+      "preLaunchTask": "build all hosts"
     },
     {
       "name": "Umbraco 15.x (IIS Express)",
@@ -20,7 +20,7 @@
       "type": "dotnet",
       "request": "launch",
       "projectPath": "${workspaceFolder}/src/Umbraco.Cms.16.x/Umbraco.Cms.16.x.csproj",
-      "preLaunchTask": "build Umbraco.Cms.16.x"
+      "preLaunchTask": "build all hosts"
     },
     {
       "name": "Umbraco 16.x (IIS Express)",
@@ -34,7 +34,7 @@
       "type": "dotnet",
       "request": "launch",
       "projectPath": "${workspaceFolder}/src/Umbraco.Cms.17.x/Umbraco.Cms.17.x.csproj",
-      "preLaunchTask": "build Umbraco.Cms.17.x"
+      "preLaunchTask": "build all hosts"
     },
     {
       "name": "Umbraco 17.x (IIS Express)",
@@ -48,7 +48,7 @@
       "type": "dotnet",
       "request": "launch",
       "projectPath": "${workspaceFolder}/src/Umbraco.Cms.18.x/Umbraco.Cms.18.x.csproj",
-      "preLaunchTask": "build Umbraco.Cms.18.x"
+      "preLaunchTask": "build all hosts"
     },
     {
       "name": "Umbraco 18.x (IIS Express)",
@@ -56,6 +56,21 @@
       "request": "launch",
       "projectPath": "${workspaceFolder}/src/Umbraco.Cms.18.x/Umbraco.Cms.18.x.csproj",
       "preLaunchTask": "build Umbraco.Cms.18.x"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "All hosts",
+      "configurations": [
+        "Umbraco 15.x (Kestrel)",
+        "Umbraco 16.x (Kestrel)",
+        "Umbraco 17.x (Kestrel)",
+        "Umbraco 18.x (Kestrel)"
+      ],
+      "stopAll": true,
+      "presentation": {
+        "group": "compounds"
+      }
     }
   ]
 }

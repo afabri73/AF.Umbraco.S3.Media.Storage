@@ -43,6 +43,32 @@ For standard AWS S3, leave `AWS:ServiceURL` unset. Set it only in `appsettings.L
 
 For Umbraco 18, also set `Umbraco:CMS:Imaging:HMACSecretKey` in git-ignored `appsettings.Local.json`. Keep the tracked placeholder empty.
 
+## VS Code debugging (all hosts at once)
+
+The Run & Debug view exposes a compound named **All hosts** that starts the four Kestrel
+configurations (15.x-18.x) in one go, each with its own debug session, breakpoints, and Debug
+Console. `stopAll` is enabled, so stopping one session stops them all.
+
+Every configuration in the compound uses the single `build all hosts` task, which runs one
+MSBuild invocation over `src/AF.Umbraco.S3.Media.Storage.sln`. This is required: the hosts share
+the package `ProjectReference`, and parallel per-project builds would compete over the same
+`obj/` and `bin/` folders, producing non-deterministic failures such as
+`Unable to use package assets cache due to I/O error`. VS Code does not start a second instance of
+a task that is already running, so the compound builds once and then launches everything.
+
+Only the Kestrel configurations take part in the compound; the IIS Express ones are
+Windows-only. The per-project build tasks are kept for the configurations outside the compound.
+
+MSBuild logs are written to the git-ignored `_artifacts/msbuild/` folder, one file per task, with
+`verbosity=minimal` for the text log (a few KB). Full detail stays in the companion `.binlog`,
+readable with MSBuild Structured Log Viewer.
+
+`build all hosts` is also the default build task, so Cmd+Shift+B (Ctrl+Shift+B on Windows/Linux)
+builds the whole solution.
+
+When starting the compound, the Terminal panel must show a single build terminal: that confirms
+task deduplication is working.
+
 ## Caching behavior
 
 - Images are mirrored into cache using the original image stream.

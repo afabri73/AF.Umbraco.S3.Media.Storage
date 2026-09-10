@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a VS Code **All hosts** compound that debugs the four Kestrel hosts (15.x-18.x) together, backed by a single `build all hosts` task over the solution to avoid concurrent builds of the shared package project. The same task is now the default build task, replacing the previous per-host default.
+- Reduced MSBuild file-log verbosity to `minimal` and moved build logs to the git-ignored `_artifacts/msbuild/` folder, with one log file per task instead of a shared 160 MB `msbuild.log` at the repository root.
+
 ## 1.4.2 - 2026-09-08
 
 - Added VS Code Run and Debug configurations and matching build tasks for the Umbraco 15.x and 16.x compatibility hosts.
