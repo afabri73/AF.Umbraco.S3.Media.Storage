@@ -45,7 +45,6 @@ cat > "$local_settings" <<JSON
     "CMS": {
       "Unattended": {
         "InstallUnattended": true,
-        "UpgradeUnattended": true,
         "UnattendedUserName": "smoke-admin",
         "UnattendedUserEmail": "smoke@example.local",
         "UnattendedUserPassword": "SmokePassword123!"
