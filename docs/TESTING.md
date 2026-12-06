@@ -35,6 +35,10 @@ This coverage matters because the same rule is used in two paths:
 
 The middleware regression suite runs on .NET 9 and .NET 10. It verifies routing for recognized ImageSharp commands, including requests that also contain unrelated parameters, and direct S3 delivery when only parameters such as Umbraco's `v` value remain. Coverage includes dependency-injection activation, the legacy public and protected constructors, complete S3 responses, and commands declared by custom processors. The S3 middleware does not invoke `OnParseCommandsAsync` early; the callback remains exclusively managed by ImageSharp to avoid duplicate invocations. S3 cache registration must also replace Umbraco's default local cache so transformed images remain in S3.
 
+### Direct Media Delivery Regression
+
+The `AWSS3FileSystemMiddlewareDeliveryTests` class covers direct delivery of original media on .NET 9 and .NET 10. It verifies single-byte, open-ended, suffix, oversized, unsatisfiable, malformed, and multiple byte ranges, including the real content type and `Content-Length` on partial responses and CRLF delimiters in `multipart/byteranges` bodies. It also covers `If-None-Match`, `If-Modified-Since` (valid and malformed), `If-Unmodified-Since`, `If-Match`, and `If-Range` with entity tags and dates, `HEAD` and non-read methods, empty objects, and disposal of the S3 object response after complete, partial, and aborted downloads.
+
 ### S3 Failure and Missing Media Regression
 
 The `AWSS3FileSystemS3OperationTests` class verifies that asynchronous AWS failures are observed inside the synchronous filesystem exception boundary. Coverage includes metadata, object reads, list operations, existence checks, awaited deletes, `FileNotFoundException` translation for HTTP 404, and propagation of HTTP 403 authorization failures.

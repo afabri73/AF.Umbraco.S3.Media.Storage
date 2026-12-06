@@ -76,7 +76,10 @@ Responsibilities:
 
 Responsibilities:
 
-- Serve media responses from S3 with range and conditional support.
+- Serve media responses from S3 for `GET` and `HEAD` requests only; other methods continue through the pipeline, and `HEAD` returns headers without downloading the object.
+- Evaluate `If-Match`, `If-Unmodified-Since`, `If-None-Match`, `If-Modified-Since`, and `If-Range` locally against one unconditional S3 metadata read, following RFC 9110 precedence; malformed header values are ignored.
+- Serve single and multiple byte ranges with the object's real content type, truncating ranges that end beyond the object and answering `416` only when no requested range starts inside it.
+- Dispose every S3 object response after streaming so the HTTP connection returns to the pool, including when the client disconnects.
 - Strip unregistered ImageSharp commands before routing, so unrelated query parameters do not prevent direct S3 delivery and registered custom commands still reach ImageSharp.
 - Convert malformed raster upload failures into API-friendly localized `400` responses.
 - Reuse the shared ImageSharp validation format rule so middleware and filesystem behavior stay consistent.
