@@ -24,6 +24,7 @@
 - Changed media deletes so that a cache cleanup failure after the original object was deleted is logged as a warning instead of reporting the whole delete as failed to the backoffice user.
 - Reduced memory use with large media: `OpenFile` and uploads buffer objects up to `InMemoryBufferLimitMB` (default 16 MB) in memory and larger or unknown-length content in a temporary file deleted on close, instead of always copying the whole object into a `MemoryStream`.
 - Changed the ImageSharp source resolver to download originals asynchronously instead of blocking a thread-pool thread on the synchronous filesystem call.
+- Changed the S3 image cache to reuse the S3 client registered for the package instead of building its own client from a one-time copy of the access key and secret. The cache now follows the same endpoint, path-style, and credential settings as media delivery, including credentials that refresh (SSO, assume-role, session tokens).
 
 ## 1.4.2 - 2026-09-08
 

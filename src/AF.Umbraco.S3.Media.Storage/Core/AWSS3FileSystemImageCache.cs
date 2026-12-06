@@ -230,6 +230,15 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 Region = GetRegionName(awss3FileSystemOptions)
             };
 
+            if (_s3Client is AmazonS3Client sharedClient)
+            {
+                // Reuse the client registered for the package, so the cache uses the same endpoint, path style,
+                // and refreshing credential chain (SSO, assume-role, session tokens) as media delivery.
+                string bucketName = awss3FileSystemOptions.BucketName;
+                cacheOptions.S3ClientFactory = (_, _) => new AmazonS3BucketClient(bucketName, sharedClient, false);
+                return cacheOptions;
+            }
+
             // Respect custom S3-compatible endpoints (for example, MinIO) for the thumbnail cache.
             string endpoint = _configuration["AWS:ServiceURL"] ?? _configuration["AWS:ServiceUrl"];
             if (!string.IsNullOrWhiteSpace(endpoint))

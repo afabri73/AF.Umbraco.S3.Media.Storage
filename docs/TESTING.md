@@ -43,6 +43,10 @@ The `AWSS3FileSystemMiddlewareDeliveryTests` class covers direct delivery of ori
 
 The `AWSS3FileSystemBucketPathTests` class verifies that `+`, `%`, encoded sequences, spaces, and non-ASCII characters are kept literally in S3 keys and public URLs. It also verifies the legacy URL-decoded key fallback for existence checks, reads, size lookups, and deletes, that plain paths never trigger an extra request, and that a delete never removes a different object whose name differs only by a space. `AWSS3FileSystemImageProviderTests` covers the same fallback for ImageSharp source resolution.
 
+### Image Cache Client Regression
+
+The `AWSS3FileSystemImageCacheTests` class verifies that ImageSharp cache lookups go through the S3 client registered for the package.
+
 ### Cache Retention Regression
 
 The `AWSS3CacheRetentionHostedServiceTests` class verifies that the background sweep deletes only expired objects under the configured cache prefix, follows `ListObjectsV2` continuation tokens, deletes in batches of at most 1,000 keys, does not contact S3 when retention is disabled or `SweepOnThisInstance` is `false`, and applies test-mode ages and intervals.
