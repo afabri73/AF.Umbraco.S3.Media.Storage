@@ -163,6 +163,39 @@ public sealed class AWSS3FileSystemImageProviderTests
     }
 
     /// <summary>
+    /// Verifies that an image stored by earlier versions under the URL-decoded key is still resolved for ImageSharp.
+    /// </summary>
+    [Fact]
+    public async Task GetAsync_LegacyDecodedKey_FallsBack()
+    {
+        byte[] content = [1, 2, 3, 4];
+        var requestedKeys = new List<string>();
+        using var s3Client = new TestAmazonS3Client
+        {
+            MetadataHandler = (request, _) =>
+            {
+                requestedKeys.Add(request.Key);
+                return request.Key == "media/a b.png"
+                    ? Task.FromResult(new GetObjectMetadataResponse { ContentLength = content.Length })
+                    : Task.FromException<GetObjectMetadataResponse>(new AmazonS3Exception("Not found") { StatusCode = HttpStatusCode.NotFound });
+            },
+            ObjectHandler = (request, _) => request.Key == "media/a b.png"
+                ? Task.FromResult(new GetObjectResponse { ResponseStream = new MemoryStream(content, writable: false) })
+                : Task.FromException<GetObjectResponse>(new AmazonS3Exception("Not found") { StatusCode = HttpStatusCode.NotFound })
+        };
+        using ServiceProvider services = CreateServices(s3Client);
+        AWSS3FileSystemImageProvider provider = GetProvider(services);
+
+        IImageResolver resolver = Assert.IsAssignableFrom<IImageResolver>(await provider.GetAsync(CreateContext("/media/a+b.png")));
+        await using Stream stream = await resolver.OpenReadAsync();
+        using var copy = new MemoryStream();
+        await stream.CopyToAsync(copy);
+
+        Assert.Equal(["media/a+b.png", "media/a b.png"], requestedKeys);
+        Assert.Equal(content, copy.ToArray());
+    }
+
+    /// <summary>
     /// Verifies authorization failures remain visible instead of being converted to missing media.
     /// </summary>
     /// <param name="statusCode">The authorization status returned by S3.</param>

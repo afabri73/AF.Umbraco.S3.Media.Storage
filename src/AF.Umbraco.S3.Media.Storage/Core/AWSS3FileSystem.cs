@@ -480,15 +480,12 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <exception cref="FileNotFoundException">S3 reports that the object does not exist.</exception>
         public Stream OpenFile(string path)
         {
-
-            var request = new GetObjectRequest
+            MemoryStream stream;
+            using (var response = ExecuteWithLegacyKeyFallback(path, key => ExecuteS3Task(client => client.GetObjectAsync(new GetObjectRequest
             {
                 BucketName = _bucketName,
-                Key = ResolveBucketPath(path)
-            };
-
-            MemoryStream stream;
-            using (var response = ExecuteS3Task(client => client.GetObjectAsync(request)))
+                Key = key
+            }))))
             {
                 stream = new MemoryStream();
                 response.ResponseStream.CopyTo(stream);
@@ -510,6 +507,13 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             try
             {
                 string resolvedPath = ResolveBucketPath(path).TrimStart(Delimiter.ToCharArray());
+                string legacyPath = ResolveLegacyBucketPath(path)?.TrimStart(Delimiter.ToCharArray());
+                if (legacyPath != null && !ObjectExists(resolvedPath) && ObjectExists(legacyPath))
+                {
+                    // Objects stored by versions up to 1.4.2 may use the URL-decoded key.
+                    resolvedPath = legacyPath;
+                }
+
                 var request = new DeleteObjectRequest
                 {
                     BucketName = _bucketName,
@@ -534,10 +538,27 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <remarks>Authorization failures are propagated and are not treated as missing objects.</remarks>
         public bool FileExists(string path)
         {
+            if (ObjectExists(ResolveBucketPath(path)))
+            {
+                return true;
+            }
+
+            string legacyKey = ResolveLegacyBucketPath(path);
+            return legacyKey != null && ObjectExists(legacyKey);
+        }
+
+        /// <summary>
+        /// Determines whether an S3 object exists for the exact key.
+        /// </summary>
+        /// <param name="key">The S3 object key.</param>
+        /// <returns><see langword="true" /> when the object exists; otherwise, <see langword="false" />.</returns>
+        /// <remarks>Authorization failures are propagated and are not treated as missing objects.</remarks>
+        private bool ObjectExists(string key)
+        {
             var request = new GetObjectMetadataRequest
             {
                 BucketName = _bucketName,
-                Key = ResolveBucketPath(path)
+                Key = key
             };
 
             try
@@ -636,13 +657,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <exception cref="FileNotFoundException">S3 reports that the object does not exist.</exception>
         public DateTimeOffset GetLastModified(string path)
         {
-            var request = new GetObjectMetadataRequest
-            {
-                BucketName = _bucketName,
-                Key = ResolveBucketPath(path)
-            };
-
-            var response = ExecuteS3Task(client => client.GetObjectMetadataAsync(request));
+            var response = GetObjectMetadata(path);
             return new DateTimeOffset(response.LastModified ?? DateTime.UtcNow);
         }
 
@@ -666,14 +681,43 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <exception cref="FileNotFoundException">S3 reports that the object does not exist.</exception>
         public long GetSize(string path)
         {
-            var request = new GetObjectMetadataRequest
+            var response = GetObjectMetadata(path);
+            return response.ContentLength;
+        }
+
+        /// <summary>
+        /// Reads the S3 metadata for a media path, falling back to the legacy URL-decoded key.
+        /// </summary>
+        /// <param name="path">The media path.</param>
+        /// <returns>The object metadata.</returns>
+        /// <exception cref="FileNotFoundException">Neither the literal nor the legacy key exists.</exception>
+        private GetObjectMetadataResponse GetObjectMetadata(string path) =>
+            ExecuteWithLegacyKeyFallback(path, key => ExecuteS3Task(client => client.GetObjectMetadataAsync(new GetObjectMetadataRequest
             {
                 BucketName = _bucketName,
-                Key = ResolveBucketPath(path)
-            };
+                Key = key
+            })));
 
-            var response = ExecuteS3Task(client => client.GetObjectMetadataAsync(request));
-            return response.ContentLength;
+        /// <summary>
+        /// Runs a read against the literal object key and retries once with the legacy URL-decoded key when the object is missing.
+        /// </summary>
+        /// <typeparam name="T">The read result type.</typeparam>
+        /// <param name="path">The media path.</param>
+        /// <param name="read">The read operation, which receives the object key.</param>
+        /// <returns>The read result.</returns>
+        /// <exception cref="FileNotFoundException">Neither the literal nor the legacy key exists.</exception>
+        private T ExecuteWithLegacyKeyFallback<T>(string path, Func<string, T> read)
+        {
+            try
+            {
+                return read(ResolveBucketPath(path));
+            }
+            catch (FileNotFoundException) when (ResolveLegacyBucketPath(path) is string legacyKey)
+            {
+                T result = read(legacyKey);
+                _logger.LogWarning("{LogPrefix} Media path {Path} was resolved through the legacy URL-decoded key {LegacyKey}; re-upload or rename the object to use the literal key.", LogPrefix, path, legacyKey);
+                return result;
+            }
         }
 
         /// <summary>
@@ -954,15 +998,57 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 : normalizedPath;
         }
 
+        /// <summary>
+        /// Characters altered by the URL decoding applied to media paths up to version 1.4.2.
+        /// </summary>
+        private static readonly char[] LegacyDecodedCharacters = ['+', '%'];
+
         private string GetCacheRootPrefix() => _cacheBucketPrefix;
 
         /// <summary>
-        /// Resolves bucket Path.
+        /// Resolves the S3 object key for an Umbraco media path.
         /// </summary>
-        /// <param name="path">The path.</param>
-        /// <param name="isDir">The isDir.</param>
-        /// <returns>The result of the operation.</returns>
-        public string ResolveBucketPath(string path, bool isDir = false)
+        /// <remarks>
+        /// The path is used as provided: Umbraco media paths are already decoded, so characters such as
+        /// <c>+</c> and <c>%</c> are kept literally in the object key.
+        /// </remarks>
+        /// <param name="path">The media path, URL path, or relative path.</param>
+        /// <param name="isDir"><see langword="true" /> to resolve a directory prefix ending with the delimiter.</param>
+        /// <returns>The S3 object key, including the configured media bucket prefix.</returns>
+        public string ResolveBucketPath(string path, bool isDir = false) =>
+            ResolveBucketPathCore(path, isDir, urlDecode: false);
+
+        /// <summary>
+        /// Resolves the object key produced by versions up to 1.4.2, which URL-decoded media paths.
+        /// </summary>
+        /// <remarks>
+        /// Earlier versions stored <c>a+b.jpg</c> as <c>a b.jpg</c> and decoded <c>%xx</c> sequences.
+        /// The legacy key is used only as a read fallback when the literal key does not exist.
+        /// </remarks>
+        /// <param name="path">The media path.</param>
+        /// <param name="isDir"><see langword="true" /> to resolve a directory prefix ending with the delimiter.</param>
+        /// <returns>The legacy key, or <see langword="null" /> when it cannot differ from <see cref="ResolveBucketPath(string, bool)" />.</returns>
+        internal string ResolveLegacyBucketPath(string path, bool isDir = false)
+        {
+            if (string.IsNullOrEmpty(path) || path.IndexOfAny(LegacyDecodedCharacters) < 0)
+            {
+                return null;
+            }
+
+            string legacyKey = ResolveBucketPathCore(path, isDir, urlDecode: true);
+            return string.Equals(legacyKey, ResolveBucketPathCore(path, isDir, urlDecode: false), StringComparison.Ordinal)
+                ? null
+                : legacyKey;
+        }
+
+        /// <summary>
+        /// Normalizes a media path into an S3 object key.
+        /// </summary>
+        /// <param name="path">The media path.</param>
+        /// <param name="isDir"><see langword="true" /> to resolve a directory prefix.</param>
+        /// <param name="urlDecode"><see langword="true" /> to reproduce the legacy URL-decoding behavior.</param>
+        /// <returns>The S3 object key.</returns>
+        private string ResolveBucketPathCore(string path, bool isDir, bool urlDecode)
         {
             if (string.IsNullOrEmpty(path))
                 return _mediaBucketPrefix;
@@ -990,7 +1076,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             if (path.StartsWith(Delimiter))
                 path = path[1..];
 
-            return string.Concat(_mediaBucketPrefix, "/", WebUtility.UrlDecode(path));
+            return string.Concat(_mediaBucketPrefix, "/", urlDecode ? WebUtility.UrlDecode(path) : path);
         }
 
         /// <summary>

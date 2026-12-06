@@ -14,6 +14,8 @@
 - Fixed conditional media requests: preconditions are now evaluated locally against a single S3 metadata read, a failed `If-Unmodified-Since` or `If-Match` returns `412` instead of HTTP 500, `If-Range` is honored, and malformed date headers are ignored instead of failing the request.
 - Fixed byte ranges that end beyond the object or use a suffix longer than the object returning `416`; they are now truncated as RFC 9110 requires, while ranges starting beyond the object return `416` instead of an empty partial response. Multipart range bodies now use CRLF delimiters.
 - Changed direct media delivery to serve only `GET` and `HEAD`: `HEAD` returns headers without downloading the object, other methods continue through the pipeline, and empty objects no longer request an impossible byte range from S3.
+- Fixed media paths being URL-decoded when resolving S3 keys, which stored `a+b.jpg` as `a b.jpg` and decoded literal `%xx` sequences. Keys now keep the path exactly as Umbraco provides it.
+- Added a read fallback for objects stored by earlier versions under the URL-decoded key: when the literal key is missing and the path contains `+` or `%`, existence checks, reads, size and date lookups, deletes, and ImageSharp source resolution retry the legacy key once and log a warning.
 
 ## 1.4.2 - 2026-09-08
 

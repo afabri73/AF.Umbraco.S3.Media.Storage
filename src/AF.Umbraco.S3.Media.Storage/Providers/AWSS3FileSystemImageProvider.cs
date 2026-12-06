@@ -1,3 +1,4 @@
+using AF.Umbraco.S3.Media.Storage.Core;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.AspNetCore.Http;
@@ -147,7 +148,28 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
             }
             catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
-                return null;
+                // Objects stored by versions up to 1.4.2 may use the URL-decoded key.
+                string legacyKey = (fileSystem as AWSS3FileSystem)?.ResolveLegacyBucketPath(path);
+                if (legacyKey == null)
+                {
+                    return null;
+                }
+
+                try
+                {
+                    GetObjectMetadataResponse legacyResponse = await _s3Client
+                        .GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = _bucketName, Key = legacyKey }, context.RequestAborted)
+                        .ConfigureAwait(false);
+                    var legacyMetadata = new ImageMetadata(
+                        new DateTimeOffset(legacyResponse.LastModified ?? DateTime.UtcNow).UtcDateTime,
+                        legacyResponse.ContentLength);
+
+                    return new AWSS3MediaImageResolver(fileSystem, path, legacyMetadata);
+                }
+                catch (AmazonS3Exception legacyEx) when (legacyEx.StatusCode == HttpStatusCode.NotFound)
+                {
+                    return null;
+                }
             }
         }
 
