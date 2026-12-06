@@ -81,6 +81,8 @@ internal sealed class TestAmazonS3Client : AmazonS3Client
 
     internal Func<PutObjectRequest, CancellationToken, Task<PutObjectResponse>>? PutHandler { get; init; }
 
+    internal Func<HeadBucketRequest, CancellationToken, Task<HeadBucketResponse>>? HeadBucketHandler { get; init; }
+
     internal Func<DeleteObjectsRequest, CancellationToken, Task<DeleteObjectsResponse>>? DeleteObjectsHandler { get; init; }
 
     internal int MetadataRequestCount { get; private set; }
@@ -129,6 +131,12 @@ internal sealed class TestAmazonS3Client : AmazonS3Client
         return ListHandler?.Invoke(request, cancellationToken)
             ?? Task.FromResult(new ListObjectsResponse());
     }
+
+    public override Task<HeadBucketResponse> HeadBucketAsync(
+        HeadBucketRequest request,
+        CancellationToken cancellationToken = default) =>
+        HeadBucketHandler?.Invoke(request, cancellationToken)
+            ?? Task.FromResult(new HeadBucketResponse());
 
     public override Task<PutObjectResponse> PutObjectAsync(
         PutObjectRequest request,

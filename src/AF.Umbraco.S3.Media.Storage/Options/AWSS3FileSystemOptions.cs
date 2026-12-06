@@ -69,6 +69,15 @@ namespace AF.Umbraco.S3.Media.Storage.Options
         [Range(0, 2048)]
         public int InMemoryBufferLimitMB { get; set; } = 16;
 
+        /// <summary>
+        /// Gets or sets a value indicating whether a failed S3 connectivity check at startup blocks the application.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <see langword="true" />. Set it to <see langword="false" /> to log the failure as an error and
+        /// let the site start, for example while S3 is temporarily unreachable.
+        /// </remarks>
+        public bool FailOnStartupCheck { get; set; } = true;
+
         public static string NormalizeBucketPrefix(string value, string defaultPrefix)
         {
             if (string.IsNullOrWhiteSpace(value))
