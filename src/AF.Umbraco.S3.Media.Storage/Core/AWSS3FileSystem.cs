@@ -370,7 +370,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                     fileName,
                     ex.GetType().FullName);
 
-                throw new InvalidOperationException(
+                throw new AWSS3InvalidImageException(
                     GetLocalizedMessage("InvalidImageFileMessage", fileName),
                     ex);
             }

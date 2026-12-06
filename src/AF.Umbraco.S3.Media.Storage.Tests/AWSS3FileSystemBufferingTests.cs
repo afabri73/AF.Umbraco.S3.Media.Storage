@@ -125,6 +125,30 @@ public sealed class AWSS3FileSystemBufferingTests
         Assert.Equal(content, uploaded);
     }
 
+    /// <summary>
+    /// Verifies that an upload with invalid image content is rejected with the dedicated exception type and never reaches S3.
+    /// </summary>
+    [Fact]
+    public void AddFile_InvalidImage_ThrowsInvalidImageException()
+    {
+        bool uploaded = false;
+        using var client = new TestAmazonS3Client
+        {
+            PutHandler = (_, _) =>
+            {
+                uploaded = true;
+                return Task.FromResult(new PutObjectResponse());
+            }
+        };
+        AWSS3FileSystem fileSystem = CreateFileSystem(client, limitMB: 16);
+
+        var exception = Assert.Throws<AF.Umbraco.S3.Media.Storage.Exceptions.AWSS3InvalidImageException>(
+            () => fileSystem.AddFile("1234/broken.png", new MemoryStream(System.Text.Encoding.ASCII.GetBytes("not an image"))));
+
+        Assert.IsAssignableFrom<InvalidOperationException>(exception);
+        Assert.False(uploaded);
+    }
+
     private static AWSS3FileSystem CreateFileSystem(TestAmazonS3Client client, int limitMB)
     {
         AWSS3FileSystemOptions options = S3TestInfrastructure.CreateOptions();
