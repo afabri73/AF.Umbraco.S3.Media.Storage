@@ -53,7 +53,7 @@ The `AWSS3UploadValidationExceptionMiddlewareTests` class verifies that requests
 
 ### Cache Deletion Regression
 
-The `AWSS3FileSystemCacheDeletionTests` class verifies that media deletes clean the configured cache prefix and, by default, the legacy `cache/` and `cache/cache/` prefixes, and that `DeleteLegacyCachePrefixes = false` limits cleanup to the configured prefix.
+The `AWSS3FileSystemCacheDeletionTests` class verifies that media deletes clean the configured cache prefix and, by default, the legacy `cache/` and `cache/cache/` prefixes, and that `DeleteLegacyCachePrefixes = false` limits cleanup to the configured prefix. It also verifies that a cache cleanup failure after a successful delete is not reported as a failed delete, while a failure deleting the original object still is.
 
 ### S3 Failure and Missing Media Regression
 
