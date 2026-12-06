@@ -37,9 +37,17 @@ internal static class S3TestInfrastructure
     /// </summary>
     /// <param name="s3Client">The test S3 client.</param>
     /// <returns>The configured filesystem.</returns>
-    internal static AWSS3FileSystem CreateFileSystem(IAmazonS3 s3Client) =>
+    internal static AWSS3FileSystem CreateFileSystem(IAmazonS3 s3Client) => CreateFileSystem(s3Client, CreateOptions());
+
+    /// <summary>
+    /// Creates a real filesystem instance with explicit options.
+    /// </summary>
+    /// <param name="s3Client">The test S3 client.</param>
+    /// <param name="options">The filesystem options.</param>
+    /// <returns>The configured filesystem.</returns>
+    internal static AWSS3FileSystem CreateFileSystem(IAmazonS3 s3Client, AWSS3FileSystemOptions options) =>
         new(
-            CreateOptions(),
+            options,
             new TestUmbracoHostingEnvironment(),
             new FileExtensionContentTypeProvider(),
             NullLogger<AWSS3FileSystem>.Instance,

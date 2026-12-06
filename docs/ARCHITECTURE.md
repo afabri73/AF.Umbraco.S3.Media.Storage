@@ -123,7 +123,7 @@ Retention runs in `AWSS3CacheRetentionHostedService`, a background service outsi
 
 Upload validation messages use RESX resources with culture fallback:
 
-1. Current UI culture.
+1. The request culture (`IRequestCultureFeature`, UI culture headers, user claims, then `Accept-Language`).
 2. Neutral resource (`AWSS3FileSystem.resx`, English).
 
 Supported resource cultures:
