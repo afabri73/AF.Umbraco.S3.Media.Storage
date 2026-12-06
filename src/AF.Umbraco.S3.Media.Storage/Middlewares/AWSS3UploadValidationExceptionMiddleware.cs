@@ -37,21 +37,31 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
             new("AF.Umbraco.S3.Media.Storage.Core.AWSS3FileSystem", typeof(AWSS3UploadValidationExceptionMiddleware).Assembly);
 
         /// <summary>
+        /// Management API path prefix handled by this middleware.
+        /// </summary>
+        private static readonly PathString ManagementApiPath = new("/umbraco/management/api");
+
+        /// <summary>
         /// Invokes the middleware pipeline.
         /// </summary>
+        /// <remarks>
+        /// Only Umbraco Management API requests are inspected; every other request passes through untouched.
+        /// The request culture is used only to localize the problem details written by this middleware and is
+        /// never assigned to <see cref="CultureInfo.CurrentCulture" /> for the rest of the pipeline.
+        /// </remarks>
         /// <param name="context">The HTTP context.</param>
         /// <param name="next">The next request delegate.</param>
         /// <returns>A task that completes when request processing is finished.</returns>
         public async Task InvokeAsync(HttpContext context, RequestDelegate next)
         {
-            CultureInfo originalCulture = CultureInfo.CurrentCulture;
-            CultureInfo originalUiCulture = CultureInfo.CurrentUICulture;
-            CultureInfo requestCulture = ResolveRequestCulture(context);
+            if (!context.Request.Path.StartsWithSegments(ManagementApiPath, StringComparison.OrdinalIgnoreCase))
+            {
+                await next(context).ConfigureAwait(false);
+                return;
+            }
+
             try
             {
-                CultureInfo.CurrentCulture = requestCulture;
-                CultureInfo.CurrentUICulture = requestCulture;
-
                 if (await TryRejectInvalidImageSelectionAsync(context).ConfigureAwait(false))
                 {
                     return;
@@ -67,7 +77,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
                 }
 
                 LogInvalidUploadDetails(context, ex);
-                await WriteValidationProblemAsync(context, ex.Message).ConfigureAwait(false);
+                await WriteValidationProblemAsync(context, ResolveRequestCulture(context), ex.Message).ConfigureAwait(false);
             }
             catch (AWSS3UserAlertException ex)
             {
@@ -77,12 +87,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
                 }
 
                 LogStorageAlertDetails(context, ex);
-                await WriteStorageProblemAsync(context, ex.Message).ConfigureAwait(false);
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = originalCulture;
-                CultureInfo.CurrentUICulture = originalUiCulture;
+                await WriteStorageProblemAsync(context, ResolveRequestCulture(context), ex.Message).ConfigureAwait(false);
             }
         }
 
@@ -122,8 +127,9 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
                 return false;
             }
 
-            string message = GetLocalizedMessage("InvalidImageFileMessage", invalidFile.FileName);
-            await WriteValidationProblemAsync(context, message).ConfigureAwait(false);
+            CultureInfo culture = ResolveRequestCulture(context);
+            string message = GetLocalizedMessage(culture, "InvalidImageFileMessage", invalidFile.FileName);
+            await WriteValidationProblemAsync(context, culture, message).ConfigureAwait(false);
             return true;
         }
 
@@ -156,7 +162,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// <summary>
         /// Handles the write validation problem async operation.
         /// </summary>
-        private static async Task WriteValidationProblemAsync(HttpContext context, string message)
+        private static async Task WriteValidationProblemAsync(HttpContext context, CultureInfo culture, string message)
         {
             context.Response.Clear();
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -167,7 +173,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
                 ["file"] = [message]
             })
             {
-                Title = GetLocalizedMessage("FileValidationErrorTitle"),
+                Title = GetLocalizedMessage(culture, "FileValidationErrorTitle"),
                 Detail = message,
                 Status = StatusCodes.Status400BadRequest
             };
@@ -178,7 +184,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// <summary>
         /// Handles the write storage problem async operation.
         /// </summary>
-        private static async Task WriteStorageProblemAsync(HttpContext context, string message)
+        private static async Task WriteStorageProblemAsync(HttpContext context, CultureInfo culture, string message)
         {
             context.Response.Clear();
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
@@ -186,7 +192,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
 
             var problemDetails = new ProblemDetails
             {
-                Title = GetLocalizedMessage("StorageOperationFailedTitle"),
+                Title = GetLocalizedMessage(culture, "StorageOperationFailedTitle"),
                 Detail = message,
                 Status = StatusCodes.Status503ServiceUnavailable
             };
@@ -195,15 +201,19 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         }
 
         /// <summary>
-        /// Gets localized Message.
+        /// Gets a localized message for the request culture, falling back to English.
         /// </summary>
-        private static string GetLocalizedMessage(string key, params object[] args)
+        /// <param name="culture">The request culture.</param>
+        /// <param name="key">The resource key.</param>
+        /// <param name="args">The format arguments.</param>
+        /// <returns>The formatted message.</returns>
+        private static string GetLocalizedMessage(CultureInfo culture, string key, params object[] args)
         {
-            var localizedText = ResourceManager.GetString(key, CultureInfo.CurrentUICulture)
+            var localizedText = ResourceManager.GetString(key, culture)
                 ?? ResourceManager.GetString(key, CultureInfo.GetCultureInfo("en-US"))
                 ?? "The selected file '{0}' cannot be saved because the image data is not valid. You may still see a preview before save because preview is generated locally by your browser.";
 
-            return string.Format(CultureInfo.CurrentUICulture, localizedText, args);
+            return string.Format(culture, localizedText, args);
         }
 
         /// <summary>
