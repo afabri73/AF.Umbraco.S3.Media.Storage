@@ -259,8 +259,8 @@ Apply it with `aws s3api put-bucket-lifecycle-configuration --bucket YOUR_BUCKET
 
 ## Setup validation
 
-- When Umbraco starts, the package checks AWS connectivity.
-- If AWS connectivity is invalid, startup may be blocked by the package startup validation.
+- When Umbraco starts, the package checks the bucket with `HeadBucket` (requires `s3:ListBucket`).
+- If the check fails, startup is blocked by default. Set `Umbraco:Storage:AWSS3:Media:FailOnStartupCheck` to `false` to log the failure as an error and let the site start anyway.
 
 ## Smoke endpoints (opt-in)
 

@@ -63,6 +63,10 @@ The `AWSS3FileSystemCacheDeletionTests` class verifies that media deletes clean 
 
 The `AWSS3FileSystemBufferingTests` class verifies that content within `InMemoryBufferLimitMB` is buffered in memory and larger or unknown-length content in a temporary file deleted on close, that large objects open with their full content, that the asynchronous open used by ImageSharp returns content and maps missing objects to `FileNotFoundException`, and that uploads buffered through a temporary file send the complete content.
 
+### Startup Check Regression
+
+The `AWSS3StartupConnectivityHostedServiceTests` class verifies that the startup check calls `HeadBucket` on the configured bucket, blocks startup on failure by default, and lets startup continue when `FailOnStartupCheck` is `false`.
+
 ### S3 Failure and Missing Media Regression
 
 The `AWSS3FileSystemS3OperationTests` class verifies that asynchronous AWS failures are observed inside the synchronous filesystem exception boundary. Coverage includes metadata, object reads, list operations, existence checks, awaited deletes, `FileNotFoundException` translation for HTTP 404, and propagation of HTTP 403 authorization failures.

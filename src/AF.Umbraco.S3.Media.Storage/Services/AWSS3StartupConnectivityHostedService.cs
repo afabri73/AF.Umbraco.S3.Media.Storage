@@ -11,8 +11,12 @@ namespace AF.Umbraco.S3.Media.Storage.Services
 {
 
     /// <summary>
-    /// Verifies S3 bucket connectivity at startup and blocks application boot on failure.
+    /// Verifies S3 bucket connectivity at startup with <c>HeadBucket</c>.
     /// </summary>
+    /// <remarks>
+    /// A failed check blocks application boot unless <see cref="AWSS3FileSystemOptions.FailOnStartupCheck" /> is
+    /// <see langword="false" />, in which case it is logged as an error and startup continues.
+    /// </remarks>
     internal sealed class AWSS3StartupConnectivityHostedService(
         IAmazonS3 s3Client,
         IOptionsMonitor<AWSS3FileSystemOptions> options,
@@ -54,11 +58,17 @@ namespace AF.Umbraco.S3.Media.Storage.Services
 
             try
             {
-                await _s3Client.GetBucketLocationAsync(
-                    new GetBucketLocationRequest { BucketName = bucketName },
+                // HeadBucket needs only s3:ListBucket, which media listing already requires,
+                // unlike GetBucketLocation, which minimal IAM policies often omit.
+                await _s3Client.HeadBucketAsync(
+                    new HeadBucketRequest { BucketName = bucketName },
                     cancellationToken).ConfigureAwait(false);
 
                 _logger.LogInformation("{LogPrefix} S3 startup connectivity check passed for bucket {BucketName}.", LogPrefix, bucketName);
+            }
+            catch (Exception ex) when (!mediaOptions.FailOnStartupCheck && ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "{LogPrefix} S3 startup connectivity check failed for bucket {BucketName}. Startup continues because FailOnStartupCheck is disabled.", LogPrefix, bucketName);
             }
             catch (Exception ex)
             {
