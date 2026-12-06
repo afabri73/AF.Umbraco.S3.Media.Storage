@@ -31,7 +31,8 @@ These settings do not change the public Umbraco media URL path. Public URLs cont
 
 ## Operational recommendations
 
-- Use least-privilege IAM policies for the target bucket.
+- Use least-privilege IAM policies for the target bucket (see [Minimal IAM policy](#minimal-iam-policy)).
+- Never leave `CacheRetention:TestModeEnable` on outside a test environment (see [Cache retention test mode](#cache-retention-test-mode)).
 - Keep production credentials out of source control.
 - Validate read/write/list permissions for media and cache keys.
 - For standard AWS S3, configure `AWS:Region` and credentials only. Do not configure `AWS:ServiceURL` with a placeholder because it overrides the regional endpoint and can cause slow DNS failures during the startup connectivity check.
@@ -54,6 +55,60 @@ Umbraco 18 uses `Umbraco:CMS:Imaging:HMACSecretKey` to protect ImageSharp URLs. 
 ```
 
 Use a unique, high-entropy value for each environment and never commit it.
+
+## Minimal IAM policy
+
+The package needs these S3 permissions on the media bucket. Replace `YOUR_BUCKET`:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "BucketLevel",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::YOUR_BUCKET"
+    },
+    {
+      "Sid": "ObjectLevel",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::YOUR_BUCKET/*"
+    }
+  ]
+}
+```
+
+What each permission is used for:
+
+| Permission | Operations |
+|---|---|
+| `s3:ListBucket` | Startup check (`HeadBucket`), directory listings, cache cleanup on delete, retention sweep (`ListObjectsV2`), and the `404` returned for missing objects (without it S3 answers `403`). |
+| `s3:GetObject` | Media delivery, metadata reads (`HeadObject`), ImageSharp source and cache reads. |
+| `s3:PutObject` | Media uploads and ImageSharp cache writes. |
+| `s3:DeleteObject` | Media deletes, cache cleanup, and the retention sweep (`DeleteObjects` is authorized per object by this permission). |
+
+Add these only when you use the matching feature:
+
+- `s3:PutObjectAcl` when `CannedACL` is configured (any value, `private` included, sends an ACL with each upload).
+- `kms:GenerateDataKey` and `kms:Decrypt` on the key when the bucket or `ServerSideEncryptionMethod` uses SSE-KMS.
+
+To narrow the object statement, list only the prefixes the package writes, for example `arn:aws:s3:::YOUR_BUCKET/media/*` and `arn:aws:s3:::YOUR_BUCKET/cache/*` with the default `MediaBucketPrefix` and `CacheBucketPrefix`. Keep `DeleteLegacyCachePrefixes` in mind: with the default `true`, deletes also touch `cache/` and `cache/cache/`.
+
+## Cache retention test mode
+
+`Umbraco:Storage:AWSS3:Media:CacheRetention:TestModeEnable` is meant only for local tests of the retention sweep. When it is `true`:
+
+- it overrides `Enabled`, so the sweep runs even if retention is disabled;
+- the sweep runs every `TestModeSweepSeconds` (default 30 seconds) instead of every 12 hours, listing the whole cache prefix each time;
+- every cached object older than `TestModeMaxAgeMinutes` (default 10 minutes) is deleted, so ImageSharp has to regenerate most transformed images.
+
+On a production site this multiplies S3 list and delete requests and empties the image cache continuously. Keep it `false` outside test environments.
 
 ## Smoke endpoints (opt-in)
 
