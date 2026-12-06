@@ -29,6 +29,7 @@
 - Added `FailOnStartupCheck` (default `true`, unchanged behavior). When set to `false`, a failed startup connectivity check is logged as an error and the site starts anyway.
 - Restricted the smoke endpoints (`/smoke/health`, `/smoke/media-upload`) to the `Development` environment. Setting `AF_SMOKE_TESTS=1` on a staging or production host no longer exposes an unauthenticated upload endpoint.
 - Added `AWSS3InvalidImageException`, thrown when an upload is rejected as an invalid image. It derives from `InvalidOperationException`, so existing handlers keep working, and the upload validation middleware now recognizes it by type instead of inspecting the exception stack trace, which could miss the error in optimized or trimmed builds.
+- Changed file system options to be validated when the host starts (`ValidateOnStart`), so a missing `BucketName` or an out-of-range value such as `InMemoryBufferLimitMB` stops startup with a clear `OptionsValidationException` instead of failing on the first media request.
 
 ## 1.4.2 - 2026-09-08
 

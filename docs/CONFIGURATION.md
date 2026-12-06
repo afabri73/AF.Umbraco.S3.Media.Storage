@@ -11,6 +11,8 @@ Typical configuration areas:
 - Bucket name
 - Optional prefix / path settings
 
+The file system options are validated when the host starts. A missing `BucketName` or an out-of-range value (for example `InMemoryBufferLimitMB` outside 0-2048) stops startup with an `OptionsValidationException` that names the failing setting.
+
 ### Optional S3 object prefixes
 
 `Umbraco:Storage:AWSS3:Media:MediaBucketPrefix` controls the internal S3 object key prefix used for original media files. It defaults to `media`.

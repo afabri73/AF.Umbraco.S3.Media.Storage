@@ -36,7 +36,8 @@ namespace AF.Umbraco.S3.Media.Storage.Extensions
                 .AddOptions<AWSS3FileSystemOptions>(name)
                 .BindConfiguration($"Umbraco:Storage:AWSS3:{name}")
                 .Configure(options => options.VirtualPath = path)
-                .ValidateDataAnnotations();
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
 
             return builder;
         }
