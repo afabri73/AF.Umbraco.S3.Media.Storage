@@ -14,6 +14,7 @@ using System.Linq;
 using System.Net;
 using System.Resources;
 using System.Security.Claims;
+using System.Threading;
 using System.Threading.Tasks;
 using Umbraco.Cms.Core.Hosting;
 using Umbraco.Cms.Core.Security;
@@ -56,6 +57,10 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// Indicates whether media deletes also clean the fixed legacy cache prefixes.
         /// </summary>
         private readonly bool _deleteLegacyCachePrefixes;
+        /// <summary>
+        /// Largest object size, in bytes, buffered in memory before switching to a temporary file.
+        /// </summary>
+        private readonly long _inMemoryBufferLimitBytes;
         /// <summary>
         /// Gets the bucket name used by this component.
         /// </summary>
@@ -132,6 +137,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             _mediaBucketPrefix = AWSS3FileSystemOptions.NormalizeBucketPrefix(options.MediaBucketPrefix, AWSS3FileSystemOptions.DefaultMediaBucketPrefix);
             _cacheBucketPrefix = AWSS3FileSystemOptions.NormalizeBucketPrefix(options.CacheBucketPrefix, AWSS3FileSystemOptions.DefaultCacheBucketPrefix);
             _deleteLegacyCachePrefixes = options.DeleteLegacyCachePrefixes;
+            _inMemoryBufferLimitBytes = Math.Max(0, options.InMemoryBufferLimitMB) * 1024L * 1024L;
             _cannedACL = options.CannedACL;
             _serverSideEncryptionMethod = options.ServerSideEncryptionMethod;
             _rootPath = hostingEnvironment.ToAbsolute(options.VirtualPath);
@@ -275,12 +281,12 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 stream.Position = 0;
             }
 
-            using var memoryStream = new MemoryStream();
-            stream.CopyTo(memoryStream);
-            memoryStream.Position = 0;
-            ValidateImageIfNeeded(path, memoryStream);
-            memoryStream.Position = 0;
-            AddFileFromStream(path, memoryStream);
+            using Stream buffer = CreateBufferStream(stream.CanSeek ? stream.Length - stream.Position : null);
+            stream.CopyTo(buffer);
+            buffer.Position = 0;
+            ValidateImageIfNeeded(path, buffer);
+            buffer.Position = 0;
+            AddFileFromStream(path, buffer);
         }
 
         /// <summary>
@@ -478,28 +484,122 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Opens the specified S3 object as a seekable in-memory stream.
+        /// Opens the specified S3 object as a seekable stream.
         /// </summary>
+        /// <remarks>
+        /// Objects up to <see cref="AWSS3FileSystemOptions.InMemoryBufferLimitMB" /> are buffered in memory; larger
+        /// objects are buffered in a temporary file deleted when the returned stream is closed.
+        /// </remarks>
         /// <param name="path">The path.</param>
         /// <returns>A readable stream positioned at the beginning of the object content.</returns>
         /// <exception cref="FileNotFoundException">S3 reports that the object does not exist.</exception>
-        public Stream OpenFile(string path)
+        public Stream OpenFile(string path) =>
+            ExecuteWithLegacyKeyFallback(path, key =>
+            {
+                using GetObjectResponse response = ExecuteS3Task(client => client.GetObjectAsync(new GetObjectRequest
+                {
+                    BucketName = _bucketName,
+                    Key = key
+                }));
+
+                Stream buffer = CreateBufferStream(response.ContentLength);
+                try
+                {
+                    response.ResponseStream.CopyTo(buffer);
+                    buffer.Position = 0;
+                    return buffer;
+                }
+                catch
+                {
+                    buffer.Dispose();
+                    throw;
+                }
+            });
+
+        /// <summary>
+        /// Opens the specified S3 object asynchronously as a seekable stream.
+        /// </summary>
+        /// <remarks>
+        /// Objects up to <see cref="AWSS3FileSystemOptions.InMemoryBufferLimitMB" /> are buffered in memory; larger
+        /// objects are buffered in a temporary file deleted on close. Objects stored under the legacy URL-decoded key
+        /// are found through the same fallback as <see cref="OpenFile(string)" />.
+        /// </remarks>
+        /// <param name="path">The media path.</param>
+        /// <param name="cancellationToken">Cancels the download.</param>
+        /// <returns>A readable stream positioned at the beginning of the object content.</returns>
+        /// <exception cref="FileNotFoundException">Neither the literal nor the legacy key exists.</exception>
+        internal async Task<Stream> OpenFileAsync(string path, CancellationToken cancellationToken)
         {
-            MemoryStream stream;
-            using (var response = ExecuteWithLegacyKeyFallback(path, key => ExecuteS3Task(client => client.GetObjectAsync(new GetObjectRequest
+            try
             {
-                BucketName = _bucketName,
-                Key = key
-            }))))
+                return await OpenKeyAsync(ResolveBucketPath(path), cancellationToken).ConfigureAwait(false);
+            }
+            catch (FileNotFoundException) when (ResolveLegacyBucketPath(path) is string legacyKey)
             {
-                stream = new MemoryStream();
-                response.ResponseStream.CopyTo(stream);
+                Stream result = await OpenKeyAsync(legacyKey, cancellationToken).ConfigureAwait(false);
+                _logger.LogWarning("{LogPrefix} Media path {Path} was resolved through the legacy URL-decoded key {LegacyKey}; re-upload or rename the object to use the literal key.", LogPrefix, path, legacyKey);
+                return result;
+            }
+        }
+
+        /// <summary>
+        /// Downloads one object key into a seekable buffer.
+        /// </summary>
+        /// <param name="key">The S3 object key.</param>
+        /// <param name="cancellationToken">Cancels the download.</param>
+        /// <returns>The buffered object content.</returns>
+        /// <exception cref="FileNotFoundException">The key does not exist.</exception>
+        private async Task<Stream> OpenKeyAsync(string key, CancellationToken cancellationToken)
+        {
+            GetObjectResponse response;
+            try
+            {
+                response = await _S3Client.GetObjectAsync(new GetObjectRequest
+                {
+                    BucketName = _bucketName,
+                    Key = key
+                }, cancellationToken).ConfigureAwait(false);
+            }
+            catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                throw new FileNotFoundException(ex.Message, ex);
             }
 
-            if (stream.CanSeek)
-                stream.Seek(0, SeekOrigin.Begin);
+            using (response)
+            {
+                Stream buffer = CreateBufferStream(response.ContentLength);
+                try
+                {
+                    await response.ResponseStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+                    buffer.Position = 0;
+                    return buffer;
+                }
+                catch
+                {
+                    await buffer.DisposeAsync().ConfigureAwait(false);
+                    throw;
+                }
+            }
+        }
 
-            return stream;
+        /// <summary>
+        /// Creates a seekable buffer sized for the expected content length.
+        /// </summary>
+        /// <param name="expectedLength">The expected number of bytes, or <see langword="null" /> when unknown.</param>
+        /// <returns>
+        /// A <see cref="MemoryStream" /> when the length is known and within the configured limit; otherwise a temporary
+        /// <see cref="FileStream" /> that is deleted when it is closed.
+        /// </returns>
+        internal Stream CreateBufferStream(long? expectedLength)
+        {
+            if (expectedLength.HasValue && expectedLength.Value >= 0 && expectedLength.Value <= _inMemoryBufferLimitBytes)
+            {
+                return new MemoryStream((int)expectedLength.Value);
+            }
+
+            string tempPath = Path.Combine(Path.GetTempPath(), $"afus3ms-{Guid.NewGuid():N}.tmp");
+            return new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920,
+                FileOptions.DeleteOnClose | FileOptions.Asynchronous);
         }
 
         /// <summary>

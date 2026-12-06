@@ -19,6 +19,8 @@ Typical configuration areas:
 
 `Umbraco:Storage:AWSS3:Media:DeleteLegacyCachePrefixes` (default `true`) makes media deletes also clean the fixed `cache/` and `cache/cache/` prefixes written by earlier versions, even when `CacheBucketPrefix` is customized. Set it to `false` when the bucket is shared with other content under `cache/`, or once no legacy cache entries remain: deletes then touch only the configured cache prefix and use one S3 list request instead of up to five. The default is planned to become `false` in a future major version.
 
+`Umbraco:Storage:AWSS3:Media:InMemoryBufferLimitMB` (default `16`, range `0`-`2048`) is the largest object size buffered in memory when a media file is opened or uploaded. Larger objects, and uploads of unknown length, are buffered in a temporary file under the system temp folder that is deleted when the stream is closed; `0` always uses a temporary file. Make sure the temp folder has room for the largest media file you serve through Umbraco.
+
 Both values are normalized by trimming leading/trailing slashes, converting backslashes to forward slashes, removing empty path segments, and lowercasing the prefix. Empty values fall back to their defaults.
 
 These settings do not change the public Umbraco media URL path. Public URLs continue to use `Umbraco:CMS:Global:UmbracoMediaPath` (normally `/media`) unless `BucketHostName` is configured for CDN/S3-hosted public URLs.

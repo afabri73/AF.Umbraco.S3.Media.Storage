@@ -55,6 +55,10 @@ The `AWSS3UploadValidationExceptionMiddlewareTests` class verifies that requests
 
 The `AWSS3FileSystemCacheDeletionTests` class verifies that media deletes clean the configured cache prefix and, by default, the legacy `cache/` and `cache/cache/` prefixes, and that `DeleteLegacyCachePrefixes = false` limits cleanup to the configured prefix. It also verifies that a cache cleanup failure after a successful delete is not reported as a failed delete, while a failure deleting the original object still is.
 
+### Buffering Regression
+
+The `AWSS3FileSystemBufferingTests` class verifies that content within `InMemoryBufferLimitMB` is buffered in memory and larger or unknown-length content in a temporary file deleted on close, that large objects open with their full content, that the asynchronous open used by ImageSharp returns content and maps missing objects to `FileNotFoundException`, and that uploads buffered through a temporary file send the complete content.
+
 ### S3 Failure and Missing Media Regression
 
 The `AWSS3FileSystemS3OperationTests` class verifies that asynchronous AWS failures are observed inside the synchronous filesystem exception boundary. Coverage includes metadata, object reads, list operations, existence checks, awaited deletes, `FileNotFoundException` translation for HTTP 404, and propagation of HTTP 403 authorization failures.

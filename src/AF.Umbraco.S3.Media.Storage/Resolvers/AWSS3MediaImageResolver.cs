@@ -1,7 +1,9 @@
+using AF.Umbraco.S3.Media.Storage.Core;
 using SixLabors.ImageSharp.Web.Resolvers;
 using SixLabors.ImageSharp.Web;
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AF.Umbraco.S3.Media.Storage.Resolvers
@@ -38,6 +40,12 @@ namespace AF.Umbraco.S3.Media.Storage.Resolvers
         /// Opens a readable stream for the requested media path.
         /// </summary>
         /// <returns>A task containing the readable media stream.</returns>
-        public Task<Stream> OpenReadAsync() => Task.FromResult(_fileSystem.OpenFile(_path));
+        /// <remarks>
+        /// The package filesystem downloads asynchronously; other <see cref="IAWSS3FileSystem" /> implementations fall
+        /// back to the synchronous <see cref="Umbraco.Cms.Core.IO.IFileSystem.OpenFile(string)" />.
+        /// </remarks>
+        public Task<Stream> OpenReadAsync() => _fileSystem is AWSS3FileSystem fileSystem
+            ? fileSystem.OpenFileAsync(_path, CancellationToken.None)
+            : Task.FromResult(_fileSystem.OpenFile(_path));
     }
 }

@@ -58,6 +58,17 @@ namespace AF.Umbraco.S3.Media.Storage.Options
         /// </remarks>
         public bool DeleteLegacyCachePrefixes { get; set; } = true;
 
+        /// <summary>
+        /// Gets or sets the largest object size, in megabytes, buffered in memory when a media file is opened or uploaded.
+        /// </summary>
+        /// <remarks>
+        /// Larger objects, and uploads whose length is unknown, are buffered in a temporary file that is deleted when the
+        /// stream is closed, so videos and large PDFs do not put pressure on process memory. Defaults to 16 MB; 0 always
+        /// uses a temporary file.
+        /// </remarks>
+        [Range(0, 2048)]
+        public int InMemoryBufferLimitMB { get; set; } = 16;
+
         public static string NormalizeBucketPrefix(string value, string defaultPrefix)
         {
             if (string.IsNullOrWhiteSpace(value))
