@@ -22,6 +22,8 @@
 - Limited the upload validation middleware to Umbraco Management API requests (`/umbraco/management/api`). It no longer assigns `CurrentCulture` and `CurrentUICulture` from request headers such as `Accept-Language` or `X-UI-Culture` for the rest of the pipeline, including the website; the request culture now only localizes the problem details the middleware writes. Storage alerts raised outside the Management API are no longer turned into `503` problem details.
 - Added `DeleteLegacyCachePrefixes` (default `true`, unchanged behavior). When set to `false`, media deletes clean only the configured `CacheBucketPrefix` instead of also listing and deleting under the fixed `cache/` and `cache/cache/` prefixes, which could remove unrelated objects in a shared bucket. The default is planned to become `false` in a future major version.
 - Changed media deletes so that a cache cleanup failure after the original object was deleted is logged as a warning instead of reporting the whole delete as failed to the backoffice user.
+- Reduced memory use with large media: `OpenFile` and uploads buffer objects up to `InMemoryBufferLimitMB` (default 16 MB) in memory and larger or unknown-length content in a temporary file deleted on close, instead of always copying the whole object into a `MemoryStream`.
+- Changed the ImageSharp source resolver to download originals asynchronously instead of blocking a thread-pool thread on the synchronous filesystem call.
 
 ## 1.4.2 - 2026-09-08
 
