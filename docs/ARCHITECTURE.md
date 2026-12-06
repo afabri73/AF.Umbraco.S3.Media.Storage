@@ -99,7 +99,7 @@ Responsibilities:
 - Return no resolver for missing S3 keys so the remaining middleware pipeline can produce HTTP 404.
 - Reuse resolved metadata and avoid redundant bucket and metadata requests.
 - Persist transformed images in S3 cache.
-- Apply retention cleanup policy.
+- Leave retention cleanup to the background retention service, so cache writes never list the bucket.
 
 ## Storage layout in S3
 
@@ -110,11 +110,14 @@ Responsibilities:
 
 ## Retention strategy
 
-Retention is opportunistic and runs during cache writes (`SetAsync`):
+Retention runs in `AWSS3CacheRetentionHostedService`, a background service outside user requests:
 
-- If disabled: no automatic cleanup.
-- If enabled: cleanup at configured interval.
-- If test mode enabled: overrides normal mode and uses fast sweep/max-age values.
+- The first sweep starts one minute after application startup; later sweeps run every 12 hours.
+- Each sweep lists the cache prefix with `ListObjectsV2` page by page and deletes expired objects in batches of up to 1,000 keys.
+- If disabled, or if `SweepOnThisInstance` is `false`, the sweep does nothing.
+- If test mode is enabled, it overrides `Enabled` and uses fast sweep/max-age values.
+- A failed sweep is logged as a warning and retried after one minute.
+- Every instance with `SweepOnThisInstance` enabled runs its own sweep. Deletes are idempotent, so concurrent sweeps are safe but repeat the listing. In load-balanced deployments keep it on one instance, or use an S3 lifecycle rule on the cache prefix.
 
 ## Localization strategy
 

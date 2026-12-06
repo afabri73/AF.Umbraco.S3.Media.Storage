@@ -17,6 +17,8 @@
 - Fixed media paths being URL-decoded when resolving S3 keys, which stored `a+b.jpg` as `a b.jpg` and decoded literal `%xx` sequences. Keys now keep the path exactly as Umbraco provides it.
 - Added a read fallback for objects stored by earlier versions under the URL-decoded key: when the literal key is missing and the path contains `+` or `%`, existence checks, reads, size and date lookups, deletes, and ImageSharp source resolution retry the legacy key once and log a warning.
 - Fixed `scripts/run-host-smoke.sh` overwriting the host's `appsettings.Local.json`: the script now backs it up, restores it on exit, failure, or interruption, and refuses to start while a backup from an interrupted run is still present.
+- Moved S3 image-cache retention out of user requests: cleanup no longer runs inside ImageSharp cache writes but in a background service that lists the cache prefix with `ListObjectsV2`, deletes expired objects in batches, and lists the prefix once instead of twice.
+- Added `CacheRetention:SweepOnThisInstance` (default `true`) to choose which instances run the retention sweep, and documented an S3 lifecycle rule as the recommended production alternative.
 
 ## 1.4.2 - 2026-09-08
 

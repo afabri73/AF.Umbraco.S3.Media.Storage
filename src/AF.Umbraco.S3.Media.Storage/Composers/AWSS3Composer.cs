@@ -52,6 +52,7 @@ namespace AF.Umbraco.S3.Media.Storage.Composers
                 builder.Services.TryAddTransient<AWSS3SmokeTestsMiddleware>();
             }
             builder.Services.AddHostedService<AWSS3StartupConnectivityHostedService>();
+            builder.Services.AddHostedService<AWSS3CacheRetentionHostedService>();
             builder.Services.Configure<UmbracoPipelineOptions>(options =>
             {
                 options.AddFilter(new UmbracoPipelineFilter("AWSS3MediaFileSystem")

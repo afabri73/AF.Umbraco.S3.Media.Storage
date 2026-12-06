@@ -43,6 +43,10 @@ The `AWSS3FileSystemMiddlewareDeliveryTests` class covers direct delivery of ori
 
 The `AWSS3FileSystemBucketPathTests` class verifies that `+`, `%`, encoded sequences, spaces, and non-ASCII characters are kept literally in S3 keys and public URLs. It also verifies the legacy URL-decoded key fallback for existence checks, reads, size lookups, and deletes, that plain paths never trigger an extra request, and that a delete never removes a different object whose name differs only by a space. `AWSS3FileSystemImageProviderTests` covers the same fallback for ImageSharp source resolution.
 
+### Cache Retention Regression
+
+The `AWSS3CacheRetentionHostedServiceTests` class verifies that the background sweep deletes only expired objects under the configured cache prefix, follows `ListObjectsV2` continuation tokens, deletes in batches of at most 1,000 keys, does not contact S3 when retention is disabled or `SweepOnThisInstance` is `false`, and applies test-mode ages and intervals.
+
 ### S3 Failure and Missing Media Regression
 
 The `AWSS3FileSystemS3OperationTests` class verifies that asynchronous AWS failures are observed inside the synchronous filesystem exception boundary. Coverage includes metadata, object reads, list operations, existence checks, awaited deletes, `FileNotFoundException` translation for HTTP 404, and propagation of HTTP 403 authorization failures.
