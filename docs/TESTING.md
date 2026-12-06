@@ -47,6 +47,10 @@ The `AWSS3FileSystemBucketPathTests` class verifies that `+`, `%`, encoded seque
 
 The `AWSS3CacheRetentionHostedServiceTests` class verifies that the background sweep deletes only expired objects under the configured cache prefix, follows `ListObjectsV2` continuation tokens, deletes in batches of at most 1,000 keys, does not contact S3 when retention is disabled or `SweepOnThisInstance` is `false`, and applies test-mode ages and intervals.
 
+### Upload Validation Middleware Regression
+
+The `AWSS3UploadValidationExceptionMiddlewareTests` class verifies that requests outside the Management API pass through untouched, that no request changes the culture seen by the downstream pipeline, that invalid image uploads are still rejected with problem details localized from the request culture, and that storage alerts raised outside the Management API propagate.
+
 ### S3 Failure and Missing Media Regression
 
 The `AWSS3FileSystemS3OperationTests` class verifies that asynchronous AWS failures are observed inside the synchronous filesystem exception boundary. Coverage includes metadata, object reads, list operations, existence checks, awaited deletes, `FileNotFoundException` translation for HTTP 404, and propagation of HTTP 403 authorization failures.

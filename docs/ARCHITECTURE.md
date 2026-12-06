@@ -82,7 +82,7 @@ Responsibilities:
 - Serve single and multiple byte ranges with the object's real content type, truncating ranges that end beyond the object and answering `416` only when no requested range starts inside it.
 - Dispose every S3 object response after streaming so the HTTP connection returns to the pool, including when the client disconnects.
 - Strip unregistered ImageSharp commands before routing, so unrelated query parameters do not prevent direct S3 delivery and registered custom commands still reach ImageSharp.
-- Convert malformed raster upload failures into API-friendly localized `400` responses.
+- Convert malformed raster upload failures into API-friendly localized `400` responses, only for Umbraco Management API requests and without changing the culture of the rest of the pipeline.
 - Reuse the shared ImageSharp validation format rule so middleware and filesystem behavior stay consistent.
 
 ### Imaging layer
