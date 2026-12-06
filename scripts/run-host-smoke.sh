@@ -15,6 +15,25 @@ local_settings="$project_dir/appsettings.Local.json"
 log_file="$project_dir/smoke-${tfm}.log"
 pid_file="$project_dir/smoke-${tfm}.pid"
 
+backup_file="${local_settings}.smoke-backup"
+had_local_settings=0
+
+# A leftover backup means a previous run was killed before it could restore the developer's
+# local settings. Refuse to continue so the real configuration is never overwritten twice.
+if [[ -e "$backup_file" ]]; then
+  echo "Found ${backup_file} from an interrupted smoke run." >&2
+  echo "Restore it first: mv \"${backup_file}\" \"${local_settings}\"" >&2
+  exit 1
+fi
+
+restore_local_settings() {
+  if [[ "$had_local_settings" -eq 1 ]]; then
+    mv -f "$backup_file" "$local_settings"
+  else
+    rm -f "$local_settings"
+  fi
+}
+
 cleanup() {
   if [[ -f "$pid_file" ]]; then
     pid="$(cat "$pid_file")"
@@ -24,9 +43,17 @@ cleanup() {
     fi
     rm -f "$pid_file"
   fi
+  restore_local_settings
 }
 
+if [[ -f "$local_settings" ]]; then
+  cp -p "$local_settings" "$backup_file"
+  had_local_settings=1
+fi
+
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 cat > "$local_settings" <<JSON
 {

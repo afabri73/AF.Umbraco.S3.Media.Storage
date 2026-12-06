@@ -16,6 +16,7 @@
 - Changed direct media delivery to serve only `GET` and `HEAD`: `HEAD` returns headers without downloading the object, other methods continue through the pipeline, and empty objects no longer request an impossible byte range from S3.
 - Fixed media paths being URL-decoded when resolving S3 keys, which stored `a+b.jpg` as `a b.jpg` and decoded literal `%xx` sequences. Keys now keep the path exactly as Umbraco provides it.
 - Added a read fallback for objects stored by earlier versions under the URL-decoded key: when the literal key is missing and the path contains `+` or `%`, existence checks, reads, size and date lookups, deletes, and ImageSharp source resolution retry the legacy key once and log a warning.
+- Fixed `scripts/run-host-smoke.sh` overwriting the host's `appsettings.Local.json`: the script now backs it up, restores it on exit, failure, or interruption, and refuses to start while a backup from an interrupted run is still present.
 
 ## 1.4.2 - 2026-09-08
 

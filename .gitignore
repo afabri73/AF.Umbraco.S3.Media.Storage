@@ -99,6 +99,7 @@ src/Umbraco.Cms.17.x/appsettings.Local.json
 src/Umbraco.Cms.16.x/appsettings.Local.json
 src/Umbraco.Cms.15.x/appsettings.Local.json
 src/Umbraco.Cms.18.x/appsettings.Local.json
+appsettings.Local.json.smoke-backup
 appsettings.*.local.json
 src/Umbraco.Cms.17.x/appsettings.*.local.json
 src/Umbraco.Cms.16.x/appsettings.*.local.json
