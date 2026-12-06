@@ -79,5 +79,14 @@ namespace AF.Umbraco.S3.Media.Storage.Options
 
         [Range(1, 525600)]
         public int TestModeMaxAgeMinutes { get; set; } = 10;
+
+        /// <summary>
+        /// Gets or sets a value indicating whether this application instance runs the background retention sweep.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <see langword="true" />. In load-balanced deployments, keep it enabled on one instance only,
+        /// or disable it everywhere and use an S3 lifecycle rule on the cache prefix instead.
+        /// </remarks>
+        public bool SweepOnThisInstance { get; set; } = true;
     }
 }

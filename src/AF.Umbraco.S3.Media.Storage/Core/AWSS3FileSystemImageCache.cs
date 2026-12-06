@@ -23,8 +23,11 @@ namespace AF.Umbraco.S3.Media.Storage.Core
 {
 
     /// <summary>
-    /// Persists ImageSharp cache entries in S3 and applies cache retention cleanup.
+    /// Persists ImageSharp cache entries in S3.
     /// </summary>
+    /// <remarks>
+    /// Expired entries are removed by <see cref="Services.AWSS3CacheRetentionHostedService" />, outside user requests.
+    /// </remarks>
     public class AWSS3FileSystemImageCache : IImageCache
     {
         /// <summary>
@@ -67,26 +70,6 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// Root folder used for cached image objects in S3.
         /// </summary>
         private string _cachePath = DefaultCachePath;
-        /// <summary>
-        /// Indicates whether retention cleanup is enabled.
-        /// </summary>
-        private bool _cacheRetentionEnabled = true;
-        /// <summary>
-        /// Maximum age allowed for cached entries before cleanup.
-        /// </summary>
-        private TimeSpan _cacheRetentionMaxAge = TimeSpan.FromDays(90);
-        /// <summary>
-        /// Minimum interval between retention sweeps.
-        /// </summary>
-        private TimeSpan _cacheRetentionSweepInterval = TimeSpan.FromHours(12);
-        /// <summary>
-        /// UTC timestamp for the next scheduled retention sweep.
-        /// </summary>
-        private DateTimeOffset _nextRetentionSweepUtc = DateTimeOffset.MinValue;
-        /// <summary>
-        /// Prevents concurrent retention sweeps.
-        /// </summary>
-        private readonly SemaphoreSlim _retentionSweepLock = new(1, 1);
         /// <summary>
         /// Resource manager used for localized user-facing messages.
         /// </summary>
@@ -134,7 +117,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
 
             var fileSystemOptions = options.Get(name);
 
-            ApplyCacheRetentionSettings(fileSystemOptions);
+            ApplyCacheSettings(fileSystemOptions);
 
             AWSOptions awsOptions = _configuration.GetAWSOptions();
             AWSS3StorageCacheOptions cacheOptions = GetAWSS3StorageCacheOptions(fileSystemOptions, awsOptions);
@@ -157,7 +140,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Stores a cache entry and triggers retention cleanup when due.
+        /// Stores a cache entry in S3.
         /// </summary>
         /// <param name="key">The key.</param>
         /// <param name="stream">The stream.</param>
@@ -166,7 +149,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         public Task SetAsync(string key, Stream stream, ImageCacheMetadata metadata)
         {
             string cacheAndKey = BuildCacheKey(key);
-            return SetAndCleanupAsync(cacheAndKey, stream, metadata);
+            return SetCoreAsync(cacheAndKey, stream, metadata);
         }
 
         /// <summary>
@@ -178,15 +161,15 @@ namespace AF.Umbraco.S3.Media.Storage.Core
 
             AWSOptions awsOptions = _configuration.GetAWSOptions();
             var cacheOptions = GetAWSS3StorageCacheOptions(options, awsOptions);
-            ApplyCacheRetentionSettings(options);
+            ApplyCacheSettings(options);
 
             _baseCache = new AWSS3StorageCache(Microsoft.Extensions.Options.Options.Create(cacheOptions), _serviceProvider);
         }
 
         /// <summary>
-        /// Writes a cache entry and then applies retention cleanup if required.
+        /// Writes a cache entry and translates failures into a localized user alert.
         /// </summary>
-        private async Task SetAndCleanupAsync(string cacheAndKey, Stream stream, ImageCacheMetadata metadata)
+        private async Task SetCoreAsync(string cacheAndKey, Stream stream, ImageCacheMetadata metadata)
         {
             try
             {
@@ -208,8 +191,6 @@ namespace AF.Umbraco.S3.Media.Storage.Core
 
                 throw new AWSS3UserAlertException(GetLocalizedMessage("CacheToS3FailedMessage", userFriendlyName), ex);
             }
-
-            await CleanupExpiredCacheIfNeededAsync().ConfigureAwait(false);
         }
 
         /// <summary>
@@ -283,115 +264,23 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Applies retention settings from configuration to runtime fields.
+        /// Applies the bucket and cache prefix from configuration to runtime fields.
         /// </summary>
-        private void ApplyCacheRetentionSettings(AWSS3FileSystemOptions options)
+        private void ApplyCacheSettings(AWSS3FileSystemOptions options)
         {
             _bucketName = options.BucketName ?? string.Empty;
             _cachePath = BuildCachePath(options.CacheBucketPrefix);
-            AWSS3CacheRetentionOptions retention = options.CacheRetention ?? new AWSS3CacheRetentionOptions();
-
-            if (retention.TestModeEnable)
-            {
-                _cacheRetentionEnabled = true;
-                _cacheRetentionMaxAge = TimeSpan.FromMinutes(retention.TestModeMaxAgeMinutes > 0 ? retention.TestModeMaxAgeMinutes : 10);
-                _cacheRetentionSweepInterval = TimeSpan.FromSeconds(retention.TestModeSweepSeconds > 0 ? retention.TestModeSweepSeconds : 30);
-                return;
-            }
-
-            _cacheRetentionEnabled = retention.Enabled;
-            _cacheRetentionMaxAge = TimeSpan.FromDays(retention.NumberOfDays > 0 ? retention.NumberOfDays : 90);
-            _cacheRetentionSweepInterval = TimeSpan.FromHours(12);
-        }
-
-        /// <summary>
-        /// Deletes expired cache objects when retention is enabled and the sweep interval is reached.
-        /// </summary>
-        private async Task CleanupExpiredCacheIfNeededAsync()
-        {
-            if (!_cacheRetentionEnabled)
-            {
-                return;
-            }
-
-            DateTimeOffset now = DateTimeOffset.UtcNow;
-            if (now < _nextRetentionSweepUtc)
-            {
-                return;
-            }
-
-            if (!await _retentionSweepLock.WaitAsync(0).ConfigureAwait(false))
-            {
-                return;
-            }
-
-            try
-            {
-                if (DateTimeOffset.UtcNow < _nextRetentionSweepUtc)
-                {
-                    return;
-                }
-
-                DateTime cutoff = DateTime.UtcNow.Subtract(_cacheRetentionMaxAge);
-                string[] prefixes = [$"{_cachePath}/", $"{_cachePath}/cache/"];
-                var expired = new List<KeyVersion>();
-
-                if (string.IsNullOrWhiteSpace(_bucketName))
-                {
-                    _nextRetentionSweepUtc = DateTimeOffset.UtcNow.Add(_cacheRetentionSweepInterval);
-                    return;
-                }
-
-                foreach (string prefix in prefixes)
-                {
-                    var listRequest = new ListObjectsRequest
-                    {
-                        BucketName = _bucketName,
-                        Prefix = prefix
-                    };
-
-                    ListObjectsResponse listResponse;
-                    do
-                    {
-                        listResponse = await _s3Client.ListObjectsAsync(listRequest).ConfigureAwait(false);
-
-                        expired.AddRange((listResponse.S3Objects ?? Enumerable.Empty<S3Object>())
-                            .Where(o => o.LastModified < cutoff)
-                            .Select(o => new KeyVersion { Key = o.Key }));
-
-                        listRequest.Marker = listResponse.NextMarker;
-                    } while (listResponse.IsTruncated == true);
-                }
-
-                const int batchSize = 1000;
-                foreach (KeyVersion[] batch in expired.Chunk(batchSize))
-                {
-                    var deleteRequest = new DeleteObjectsRequest
-                    {
-                        BucketName = _bucketName,
-                        Objects = [.. batch]
-                    };
-
-                    await _s3Client.DeleteObjectsAsync(deleteRequest).ConfigureAwait(false);
-                }
-
-                _nextRetentionSweepUtc = DateTimeOffset.UtcNow.Add(_cacheRetentionSweepInterval);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "{LogPrefix} Unable to apply S3 cache retention cleanup.", LogPrefix);
-                _nextRetentionSweepUtc = DateTimeOffset.UtcNow.AddMinutes(1);
-            }
-            finally
-            {
-                _retentionSweepLock.Release();
-            }
         }
 
         private string BuildCacheKey(string key) =>
             string.Concat(_cachePath.TrimEnd('/'), "/", key.TrimStart('/').Replace("\\", "/", StringComparison.Ordinal));
 
-        private static string BuildCachePath(string bucketPrefix)
+        /// <summary>
+        /// Resolves the S3 key prefix used for transformed-image cache objects.
+        /// </summary>
+        /// <param name="bucketPrefix">The configured cache bucket prefix.</param>
+        /// <returns>The cache root prefix without a trailing delimiter.</returns>
+        internal static string BuildCachePath(string bucketPrefix)
         {
             string normalizedBucketPrefix = AWSS3FileSystemOptions.NormalizeBucketPrefix(bucketPrefix, AWSS3FileSystemOptions.DefaultCacheBucketPrefix);
 

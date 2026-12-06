@@ -221,7 +221,8 @@ Thumbnail cache retention is configurable via:
             "NumberOfDays": 90,
             "TestModeEnable": false,
             "TestModeSweepSeconds": 30,
-            "TestModeMaxAgeMinutes": 10
+            "TestModeMaxAgeMinutes": 10,
+            "SweepOnThisInstance": true
           }
         }
       }
@@ -235,6 +236,24 @@ Rules:
 - `TestModeEnable = true` overrides `Enabled`.
 - In normal mode, cleanup uses `NumberOfDays`.
 - In test mode, cleanup sweep/max-age are controlled in seconds/minutes.
+- Cleanup runs in a background service, outside user requests: the first sweep starts one minute after startup, then every 12 hours (test mode uses `TestModeSweepSeconds`).
+- `SweepOnThisInstance` (default `true`) decides whether this instance runs the sweep. In load-balanced deployments, keep it `true` on one instance only.
+- For production, an S3 lifecycle rule that expires objects under the cache prefix is the recommended alternative. Set `Enabled` to `false` when you use one. Example rule for the default `cache/` prefix and 90 days:
+
+```json
+{
+  "Rules": [
+    {
+      "ID": "expire-imagesharp-cache",
+      "Filter": { "Prefix": "cache/" },
+      "Status": "Enabled",
+      "Expiration": { "Days": 90 }
+    }
+  ]
+}
+```
+
+Apply it with `aws s3api put-bucket-lifecycle-configuration --bucket YOUR_BUCKET --lifecycle-configuration file://lifecycle.json`. If the bucket already has lifecycle rules, add this rule to the existing configuration instead of replacing it.
 
 ## Setup validation
 

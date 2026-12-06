@@ -1,0 +1,154 @@
+using AF.Umbraco.S3.Media.Storage.Options;
+using AF.Umbraco.S3.Media.Storage.Services;
+using Amazon.S3.Model;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace AF.Umbraco.S3.Media.Storage.Tests;
+
+/// <summary>
+/// Verifies the background S3 cache retention sweep.
+/// </summary>
+public sealed class AWSS3CacheRetentionHostedServiceTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// Verifies that only expired objects under the cache prefix are deleted, across paginated listings.
+    /// </summary>
+    [Fact]
+    public async Task SweepAsync_DeletesExpiredObjectsAcrossPages()
+    {
+        var listRequests = new List<ListObjectsV2Request>();
+        var deletedKeys = new List<string>();
+        using var client = new TestAmazonS3Client
+        {
+            ListV2Handler = (request, _) =>
+            {
+                listRequests.Add(new ListObjectsV2Request { Prefix = request.Prefix, ContinuationToken = request.ContinuationToken });
+                return Task.FromResult(request.ContinuationToken is null
+                    ? Page("next", ("cache/old-1.webp", 100), ("cache/new-1.webp", 1))
+                    : Page(null, ("cache/cache/old-2.webp", 91), ("cache/new-2.webp", 89)));
+            },
+            DeleteObjectsHandler = (request, _) =>
+            {
+                deletedKeys.AddRange(request.Objects.Select(o => o.Key));
+                return Task.FromResult(new DeleteObjectsResponse());
+            }
+        };
+
+        int deleted = await CreateService(client, new AWSS3CacheRetentionOptions()).SweepAsync(CancellationToken.None);
+
+        Assert.Equal(2, deleted);
+        Assert.Equal(["cache/old-1.webp", "cache/cache/old-2.webp"], deletedKeys);
+        Assert.Equal(2, listRequests.Count);
+        Assert.All(listRequests, r => Assert.Equal("cache/", r.Prefix));
+        Assert.Equal("next", listRequests[1].ContinuationToken);
+        Assert.Equal(1, client.DeleteRequestCount);
+    }
+
+    /// <summary>
+    /// Verifies that more than 1,000 expired objects are deleted in batches of at most 1,000 keys.
+    /// </summary>
+    [Fact]
+    public async Task SweepAsync_DeletesInBatchesOfOneThousand()
+    {
+        var batchSizes = new List<int>();
+        var objects = Enumerable.Range(0, 2500).Select(i => ($"cache/{i}.webp", 120)).ToArray();
+        using var client = new TestAmazonS3Client
+        {
+            ListV2Handler = (_, _) => Task.FromResult(Page(null, objects)),
+            DeleteObjectsHandler = (request, _) =>
+            {
+                batchSizes.Add(request.Objects.Count);
+                return Task.FromResult(new DeleteObjectsResponse());
+            }
+        };
+
+        int deleted = await CreateService(client, new AWSS3CacheRetentionOptions()).SweepAsync(CancellationToken.None);
+
+        Assert.Equal(2500, deleted);
+        Assert.Equal([1000, 1000, 500], batchSizes);
+    }
+
+    /// <summary>
+    /// Verifies that a custom cache prefix is listed instead of the default one.
+    /// </summary>
+    [Fact]
+    public async Task SweepAsync_CustomCachePrefix_ListsConfiguredPrefix()
+    {
+        string? prefix = null;
+        using var client = new TestAmazonS3Client
+        {
+            ListV2Handler = (request, _) =>
+            {
+                prefix = request.Prefix;
+                return Task.FromResult(new ListObjectsV2Response());
+            }
+        };
+        AWSS3FileSystemOptions options = S3TestInfrastructure.CreateOptions();
+        options.CacheBucketPrefix = "tenant-a/cache";
+
+        await CreateService(client, options).SweepAsync(CancellationToken.None);
+
+        Assert.Equal("tenant-a/cache/", prefix);
+    }
+
+    /// <summary>
+    /// Verifies that a disabled retention, or an instance excluded from sweeping, does not contact S3.
+    /// </summary>
+    /// <param name="enabled">The Enabled option.</param>
+    /// <param name="sweepOnThisInstance">The SweepOnThisInstance option.</param>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task SweepAsync_Disabled_DoesNotListCache(bool enabled, bool sweepOnThisInstance)
+    {
+        using var client = new TestAmazonS3Client();
+
+        int deleted = await CreateService(client, new AWSS3CacheRetentionOptions { Enabled = enabled, SweepOnThisInstance = sweepOnThisInstance })
+            .SweepAsync(CancellationToken.None);
+
+        Assert.Equal(0, deleted);
+        Assert.Equal(0, client.ListRequestCount);
+    }
+
+    /// <summary>
+    /// Verifies that test mode overrides Enabled and uses minute-based ages and second-based intervals.
+    /// </summary>
+    [Fact]
+    public void GetSettings_TestMode_OverridesNormalSettings()
+    {
+        AWSS3FileSystemOptions options = S3TestInfrastructure.CreateOptions();
+        options.CacheRetention = new AWSS3CacheRetentionOptions { Enabled = false, TestModeEnable = true, TestModeMaxAgeMinutes = 5, TestModeSweepSeconds = 15 };
+
+        var settings = AWSS3CacheRetentionHostedService.GetSettings(options);
+
+        Assert.True(settings.Enabled);
+        Assert.Equal(TimeSpan.FromMinutes(5), settings.MaxAge);
+        Assert.Equal(TimeSpan.FromSeconds(15), settings.Interval);
+    }
+
+    private static AWSS3CacheRetentionHostedService CreateService(TestAmazonS3Client client, AWSS3CacheRetentionOptions retention)
+    {
+        AWSS3FileSystemOptions options = S3TestInfrastructure.CreateOptions();
+        options.CacheRetention = retention;
+        return CreateService(client, options);
+    }
+
+    private static AWSS3CacheRetentionHostedService CreateService(TestAmazonS3Client client, AWSS3FileSystemOptions options) =>
+        new(new StaticOptionsMonitor(options), client, NullLogger<AWSS3CacheRetentionHostedService>.Instance, new FixedTimeProvider(Now));
+
+    private static ListObjectsV2Response Page(string? nextToken, params (string Key, int AgeDays)[] objects) =>
+        new()
+        {
+            IsTruncated = nextToken != null,
+            NextContinuationToken = nextToken,
+            S3Objects = [.. objects.Select(o => new S3Object { Key = o.Key, LastModified = Now.UtcDateTime.AddDays(-o.AgeDays) })]
+        };
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}
