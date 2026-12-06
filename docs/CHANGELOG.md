@@ -31,7 +31,8 @@
 - Added `AWSS3InvalidImageException`, thrown when an upload is rejected as an invalid image. It derives from `InvalidOperationException`, so existing handlers keep working, and the upload validation middleware now recognizes it by type instead of inspecting the exception stack trace, which could miss the error in optimized or trimmed builds.
 - Changed file system options to be validated when the host starts (`ValidateOnStart`), so a missing `BucketName` or an out-of-range value such as `InMemoryBufferLimitMB` stops startup with a clear `OptionsValidationException` instead of failing on the first media request.
 - Added a `CI` workflow that runs on pull requests and pushes to `main`: unit tests on .NET 9 and .NET 10, a Release build of the Umbraco 15, 16, 17, and 18 compatibility hosts, and an optional, manually started MinIO smoke test for each host.
-- Fixed the release workflow installing only the .NET 10 SDK, so the `net9.0` tests now run on the .NET 9 runtime instead of being skipped or failing.
+- Changed the release workflow to install the .NET 9 SDK alongside .NET 10, so the `net9.0` tests run on the .NET 9 runtime.
+- Documented the minimal IAM policy for the media bucket and added a warning against enabling `CacheRetention:TestModeEnable` in production.
 
 ## 1.4.2 - 2026-09-08
 

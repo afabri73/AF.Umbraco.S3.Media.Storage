@@ -237,6 +237,7 @@ Thumbnail cache retention is configurable via:
 Rules:
 
 - `TestModeEnable = true` overrides `Enabled`.
+- **Do not enable `TestModeEnable` in production.** It sweeps the cache prefix every few seconds and deletes everything older than a few minutes, which multiplies S3 requests and empties the image cache. See `docs/CONFIGURATION.md`.
 - In normal mode, cleanup uses `NumberOfDays`.
 - In test mode, cleanup sweep/max-age are controlled in seconds/minutes.
 - Cleanup runs in a background service, outside user requests: the first sweep starts one minute after startup, then every 12 hours (test mode uses `TestModeSweepSeconds`).
@@ -261,6 +262,7 @@ Apply it with `aws s3api put-bucket-lifecycle-configuration --bucket YOUR_BUCKET
 ## Setup validation
 
 - When Umbraco starts, the package checks the bucket with `HeadBucket` (requires `s3:ListBucket`).
+- The minimal IAM policy for the bucket (`s3:ListBucket`, `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`) is documented in `docs/CONFIGURATION.md`.
 - If the check fails, startup is blocked by default. Set `Umbraco:Storage:AWSS3:Media:FailOnStartupCheck` to `false` to log the failure as an error and let the site start anyway.
 
 ## Smoke endpoints (opt-in)
