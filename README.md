@@ -66,6 +66,7 @@ Thanks to [proxicode](https://github.com/proxicode) for the configurable bucket-
 
 - Local compatibility hosts are included under `src/Umbraco.Cms.15.x`, `src/Umbraco.Cms.16.x`, `src/Umbraco.Cms.17.x`, and `src/Umbraco.Cms.18.x`.
 - Each host supports local overrides through `appsettings.Local.json`.
+- `scripts/run-host-smoke.sh` temporarily replaces a host's `appsettings.Local.json` with MinIO smoke settings, keeps the original as `appsettings.Local.json.smoke-backup`, and restores it when the run ends. If a run is killed before restoring it, the script refuses to start until the backup is moved back.
 - VS Code Run and Debug configurations and their build tasks are available for every compatibility host.
 
 | Host | HTTP | HTTPS |

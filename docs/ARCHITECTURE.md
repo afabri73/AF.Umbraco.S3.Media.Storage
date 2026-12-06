@@ -68,7 +68,7 @@ Responsibilities:
 - Validate supported raster image payloads before write.
 - Bypass ImageSharp validation for image formats that are not decoded by the bundled decoders, including SVG.
 - Cache maintenance on media delete (mirrored cache + transformed cache paths).
-- Media paths map to S3 keys literally; objects stored by versions up to 1.4.2 under the URL-decoded key (`a b.jpg` for `a+b.jpg`) are found through a one-time read fallback that logs a warning.
+- Media paths map to S3 keys literally; objects stored by versions up to 1.4.2 under the URL-decoded key (`a b.jpg` for `a+b.jpg`) are found through a single read retry on the legacy key, which logs a warning.
 
 ### HTTP middleware
 
