@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      run_smoke:
+        description: Run the MinIO smoke test against every compatibility host
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  TEST_PROJECT_PATH: src/AF.Umbraco.S3.Media.Storage.Tests/AF.Umbraco.S3.Media.Storage.Tests.csproj
+
+jobs:
+  test:
+    name: Unit tests (net9.0 and net10.0)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+
+      - name: Restore
+        run: dotnet restore $TEST_PROJECT_PATH
+
+      - name: Build
+        run: dotnet build $TEST_PROJECT_PATH -c Release --no-restore /p:GeneratePackageOnBuild=false
+
+      - name: Test
+        run: dotnet test $TEST_PROJECT_PATH -c Release --no-build
+
+  hosts:
+    name: Host build (Umbraco ${{ matrix.umbraco }}, ${{ matrix.tfm }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { umbraco: "15", tfm: net9.0, port: 5015 }
+          - { umbraco: "15", tfm: net10.0, port: 5015 }
+          - { umbraco: "16", tfm: net9.0, port: 5016 }
+          - { umbraco: "16", tfm: net10.0, port: 5016 }
+          - { umbraco: "17", tfm: net10.0, port: 5017 }
+          - { umbraco: "18", tfm: net10.0, port: 5018 }
+    env:
+      HOST_PROJECT: src/Umbraco.Cms.${{ matrix.umbraco }}.x/Umbraco.Cms.${{ matrix.umbraco }}.x.csproj
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+
+      - name: Build host
+        run: dotnet build "$HOST_PROJECT" -c Release -f ${{ matrix.tfm }} /p:GeneratePackageOnBuild=false
+
+      - name: Start MinIO
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_smoke }}
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+            minio/minio server /data
+          for _ in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:9000/minio/health/live && break
+            sleep 1
+          done
+          AWS_ACCESS_KEY_ID=minioadmin AWS_SECRET_ACCESS_KEY=minioadmin AWS_REGION=us-east-1 \
+            aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://smoke-bucket
+
+      - name: Smoke test
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_smoke }}
+        run: bash scripts/run-host-smoke.sh "$HOST_PROJECT" ${{ matrix.tfm }} ${{ matrix.port }} smoke-bucket

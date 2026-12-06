@@ -83,6 +83,14 @@ dotnet build src/AF.Umbraco.S3.Media.Storage/AF.Umbraco.S3.Media.Storage.csproj 
 
 The package targets both `net9.0` and `net10.0`; the build must remain free of errors on both targets.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request, on pushes to `main`, and on demand:
+
+- **Unit tests** install the .NET 9 and .NET 10 SDKs and run the test project on both `net9.0` and `net10.0`.
+- **Host build** builds each compatibility host in Release: Umbraco 15 and 16 on `net9.0` and `net10.0`, Umbraco 17 and 18 on `net10.0`.
+- **Smoke test** (optional) runs only from *Run workflow* with `run_smoke` checked. Each host job starts a MinIO container, creates `smoke-bucket`, and runs `scripts/run-host-smoke.sh` against it.
+
 ## Smoke endpoint
 
 For explicitly enabled local or CI checks:
