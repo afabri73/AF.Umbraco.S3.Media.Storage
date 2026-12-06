@@ -53,6 +53,10 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// </summary>
         private readonly string _cacheBucketPrefix;
         /// <summary>
+        /// Indicates whether media deletes also clean the fixed legacy cache prefixes.
+        /// </summary>
+        private readonly bool _deleteLegacyCachePrefixes;
+        /// <summary>
         /// Gets the bucket name used by this component.
         /// </summary>
         private readonly string _bucketName;
@@ -127,6 +131,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
 
             _mediaBucketPrefix = AWSS3FileSystemOptions.NormalizeBucketPrefix(options.MediaBucketPrefix, AWSS3FileSystemOptions.DefaultMediaBucketPrefix);
             _cacheBucketPrefix = AWSS3FileSystemOptions.NormalizeBucketPrefix(options.CacheBucketPrefix, AWSS3FileSystemOptions.DefaultCacheBucketPrefix);
+            _deleteLegacyCachePrefixes = options.DeleteLegacyCachePrefixes;
             _cannedACL = options.CannedACL;
             _serverSideEncryptionMethod = options.ServerSideEncryptionMethod;
             _rootPath = hostingEnvironment.ToAbsolute(options.VirtualPath);
@@ -958,14 +963,20 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             string cacheSourcePath = GetCacheSourcePath(normalizedPath);
             string escapedNormalizedPath = Uri.EscapeDataString(normalizedPath).Replace("%2F", Delimiter);
             string escapedCacheSourcePath = Uri.EscapeDataString(cacheSourcePath).Replace("%2F", Delimiter);
-            string[] candidates = [.. new[]
-                {
-                    $"{GetCacheRootPrefix()}/{escapedCacheSourcePath}/",
+            var candidatePrefixes = new List<string> { $"{GetCacheRootPrefix()}/{escapedCacheSourcePath}/" };
+            if (_deleteLegacyCachePrefixes)
+            {
+                // Layouts written by earlier versions under fixed prefixes, regardless of CacheBucketPrefix.
+                candidatePrefixes.AddRange(
+                [
                     $"cache/{escapedCacheSourcePath}/",
                     $"cache/{escapedNormalizedPath}/",
                     $"cache/cache/{escapedCacheSourcePath}/",
                     $"cache/cache/{escapedNormalizedPath}/"
-                }
+                ]);
+            }
+
+            string[] candidates = [.. candidatePrefixes
                 .Where(p => !string.IsNullOrWhiteSpace(p))
                 .Distinct(StringComparer.Ordinal)];
 

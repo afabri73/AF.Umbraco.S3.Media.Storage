@@ -17,6 +17,8 @@ Typical configuration areas:
 
 `Umbraco:Storage:AWSS3:Media:CacheBucketPrefix` controls the internal S3 object key prefix used for mirrored media cache and ImageSharp transformed cache files. It defaults to `cache`.
 
+`Umbraco:Storage:AWSS3:Media:DeleteLegacyCachePrefixes` (default `true`) makes media deletes also clean the fixed `cache/` and `cache/cache/` prefixes written by earlier versions, even when `CacheBucketPrefix` is customized. Set it to `false` when the bucket is shared with other content under `cache/`, or once no legacy cache entries remain: deletes then touch only the configured cache prefix and use one S3 list request instead of up to five. The default is planned to become `false` in a future major version.
+
 Both values are normalized by trimming leading/trailing slashes, converting backslashes to forward slashes, removing empty path segments, and lowercasing the prefix. Empty values fall back to their defaults.
 
 These settings do not change the public Umbraco media URL path. Public URLs continue to use `Umbraco:CMS:Global:UmbracoMediaPath` (normally `/media`) unless `BucketHostName` is configured for CDN/S3-hosted public URLs.

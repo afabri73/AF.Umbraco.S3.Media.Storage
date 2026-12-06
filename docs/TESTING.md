@@ -51,6 +51,10 @@ The `AWSS3CacheRetentionHostedServiceTests` class verifies that the background s
 
 The `AWSS3UploadValidationExceptionMiddlewareTests` class verifies that requests outside the Management API pass through untouched, that no request changes the culture seen by the downstream pipeline, that invalid image uploads are still rejected with problem details localized from the request culture, and that storage alerts raised outside the Management API propagate.
 
+### Cache Deletion Regression
+
+The `AWSS3FileSystemCacheDeletionTests` class verifies that media deletes clean the configured cache prefix and, by default, the legacy `cache/` and `cache/cache/` prefixes, and that `DeleteLegacyCachePrefixes = false` limits cleanup to the configured prefix.
+
 ### S3 Failure and Missing Media Regression
 
 The `AWSS3FileSystemS3OperationTests` class verifies that asynchronous AWS failures are observed inside the synchronous filesystem exception boundary. Coverage includes metadata, object reads, list operations, existence checks, awaited deletes, `FileNotFoundException` translation for HTTP 404, and propagation of HTTP 403 authorization failures.

@@ -20,6 +20,7 @@
 - Moved S3 image-cache retention out of user requests: cleanup no longer runs inside ImageSharp cache writes but in a background service that lists the cache prefix with `ListObjectsV2`, deletes expired objects in batches, and lists the prefix once instead of twice.
 - Added `CacheRetention:SweepOnThisInstance` (default `true`) to choose which instances run the retention sweep, and documented an S3 lifecycle rule as the recommended production alternative.
 - Limited the upload validation middleware to Umbraco Management API requests (`/umbraco/management/api`). It no longer assigns `CurrentCulture` and `CurrentUICulture` from request headers such as `Accept-Language` or `X-UI-Culture` for the rest of the pipeline, including the website; the request culture now only localizes the problem details the middleware writes. Storage alerts raised outside the Management API are no longer turned into `503` problem details.
+- Added `DeleteLegacyCachePrefixes` (default `true`, unchanged behavior). When set to `false`, media deletes clean only the configured `CacheBucketPrefix` instead of also listing and deleting under the fixed `cache/` and `cache/cache/` prefixes, which could remove unrelated objects in a shared bucket. The default is planned to become `false` in a future major version.
 
 ## 1.4.2 - 2026-09-08
 

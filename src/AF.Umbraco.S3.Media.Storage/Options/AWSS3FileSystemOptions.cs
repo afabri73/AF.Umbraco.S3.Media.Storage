@@ -46,6 +46,18 @@ namespace AF.Umbraco.S3.Media.Storage.Options
 
         public AWSS3CacheRetentionOptions CacheRetention { get; set; } = new();
 
+        /// <summary>
+        /// Gets or sets a value indicating whether media deletes also remove cache entries under the
+        /// fixed legacy prefixes <c>cache/</c> and <c>cache/cache/</c> used by earlier versions.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <see langword="true" /> for compatibility. When <see cref="CacheBucketPrefix" /> is customized
+        /// and the bucket is shared, set it to <see langword="false" /> so deletes only touch the configured cache prefix;
+        /// it also saves up to four S3 list requests per deleted file. The default is planned to change to
+        /// <see langword="false" /> in a future major version.
+        /// </remarks>
+        public bool DeleteLegacyCachePrefixes { get; set; } = true;
+
         public static string NormalizeBucketPrefix(string value, string defaultPrefix)
         {
             if (string.IsNullOrWhiteSpace(value))

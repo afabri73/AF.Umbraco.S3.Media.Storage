@@ -155,6 +155,8 @@ Optional S3 object prefixes:
 
 `MediaBucketPrefix` controls the internal S3 object key prefix for original media files. `CacheBucketPrefix` controls mirrored media cache and ImageSharp transformed cache keys. Public media URLs still use Umbraco's configured media path, normally `/media`, unless `BucketHostName` is configured for CDN/S3 public URLs.
 
+`DeleteLegacyCachePrefixes` (default `true`) makes media deletes also clean the fixed `cache/` and `cache/cache/` prefixes written by earlier versions, even when `CacheBucketPrefix` is customized. Set it to `false` when the bucket is shared with other content under `cache/`, or once no legacy cache entries remain: deletes then touch only the configured cache prefix and use one S3 list request instead of up to five. The default is planned to become `false` in a future major version.
+
 For public/open-source repositories, keep placeholders in `appsettings.Development.json` and store real local values in `appsettings.Local.json` (git-ignored).
 
 For standard AWS endpoints, configure only the region and credentials; do not set `ServiceURL`:
