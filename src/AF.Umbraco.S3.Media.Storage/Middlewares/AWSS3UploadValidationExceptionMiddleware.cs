@@ -219,7 +219,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// <summary>
         /// Determines whether invalid image upload error.
         /// </summary>
-        private static bool IsInvalidImageUploadError(HttpContext context, InvalidOperationException exception)
+        internal static bool IsInvalidImageUploadError(HttpContext context, InvalidOperationException exception)
         {
             if (!context.Request.Path.StartsWithSegments("/umbraco/management/api", StringComparison.OrdinalIgnoreCase))
             {
@@ -231,7 +231,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
                 return true;
             }
 
-            return exception.StackTrace?.Contains("AWSS3FileSystem.ValidateImageIfNeeded", StringComparison.Ordinal) == true;
+            return exception is AWSS3InvalidImageException;
         }
 
         /// <summary>

@@ -86,6 +86,38 @@ public sealed class AWSS3UploadValidationExceptionMiddlewareTests
             _ => throw new AF.Umbraco.S3.Media.Storage.Exceptions.AWSS3UserAlertException("cache write failed", new IOException())));
     }
 
+    /// <summary>
+    /// Verifies that an invalid image raised by the storage layer is recognized by its exception type and returned as a problem.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_InvalidImageExceptionFromStorage_ReturnsValidationProblem()
+    {
+        var middleware = new AWSS3UploadValidationExceptionMiddleware(NullLogger<AWSS3UploadValidationExceptionMiddleware>.Instance);
+        DefaultHttpContext context = CreateContext("/umbraco/management/api/v1/temporary-file", "en-US");
+
+        await middleware.InvokeAsync(
+            context,
+            _ => throw new AF.Umbraco.S3.Media.Storage.Exceptions.AWSS3InvalidImageException("broken.png is not a valid image"));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
+        using JsonDocument problem = JsonDocument.Parse(((MemoryStream)context.Response.Body).ToArray());
+        Assert.Contains("broken.png", problem.RootElement.GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies that unrelated <see cref="InvalidOperationException"/> instances are no longer treated as invalid images.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_UnrelatedInvalidOperationException_Propagates()
+    {
+        var middleware = new AWSS3UploadValidationExceptionMiddleware(NullLogger<AWSS3UploadValidationExceptionMiddleware>.Instance);
+        DefaultHttpContext context = CreateContext("/umbraco/management/api/v1/media", "en-US");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.InvokeAsync(
+            context,
+            _ => throw new InvalidOperationException("unrelated failure")));
+    }
+
     private static async Task<CultureInfo> InvokeAndCaptureCultureAsync(string path)
     {
         var middleware = new AWSS3UploadValidationExceptionMiddleware(NullLogger<AWSS3UploadValidationExceptionMiddleware>.Instance);
