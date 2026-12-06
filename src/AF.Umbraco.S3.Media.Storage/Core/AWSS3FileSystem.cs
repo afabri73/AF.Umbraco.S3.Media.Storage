@@ -506,12 +506,14 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// Deletes the specified S3 object and its associated cache entries.
         /// </summary>
         /// <param name="path">The path.</param>
-        /// <exception cref="AWSS3UserAlertException">The object or cache cleanup could not be completed.</exception>
+        /// <remarks>Cache cleanup failures after a successful delete are logged as warnings and not rethrown.</remarks>
+        /// <exception cref="AWSS3UserAlertException">The object could not be deleted.</exception>
         public void DeleteFile(string path)
         {
+            string resolvedPath;
             try
             {
-                string resolvedPath = ResolveBucketPath(path).TrimStart(Delimiter.ToCharArray());
+                resolvedPath = ResolveBucketPath(path).TrimStart(Delimiter.ToCharArray());
                 string legacyPath = ResolveLegacyBucketPath(path)?.TrimStart(Delimiter.ToCharArray());
                 if (legacyPath != null && !ObjectExists(resolvedPath) && ObjectExists(legacyPath))
                 {
@@ -525,13 +527,21 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                     Key = resolvedPath
                 };
                 ExecuteS3Task(client => client.DeleteObjectAsync(request));
+            }
+            catch (Exception ex)
+            {
+                throw CreateUserAlertException("DeleteFromS3FailedMessage", "delete file", path, ex);
+            }
 
+            // The original is already gone: a cache cleanup failure must not be reported as a failed delete.
+            try
+            {
                 DeleteMirroredCacheObjectBySourcePath(resolvedPath);
                 DeleteImageCacheBySourcePath(resolvedPath);
             }
             catch (Exception ex)
             {
-                throw CreateUserAlertException("DeleteFromS3FailedMessage", "delete file", path, ex);
+                _logger.LogWarning(ex, "{LogPrefix} Media file {Key} was deleted, but its cache entries could not be removed; they expire through cache retention.", LogPrefix, resolvedPath);
             }
         }
 
