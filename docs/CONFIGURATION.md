@@ -66,4 +66,4 @@ Endpoints:
 - `GET /smoke/health`
 - `POST /smoke/media-upload`
 
-These endpoints are disabled by default.
+These endpoints are disabled by default. They are served only when `AF_SMOKE_TESTS=1` is set **and** the host runs in the `Development` environment; in any other environment the requests continue through the pipeline as if the endpoints did not exist. Never enable them on a public site.
