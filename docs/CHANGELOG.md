@@ -27,6 +27,7 @@
 - Changed the S3 image cache to reuse the S3 client registered for the package instead of building its own client from a one-time copy of the access key and secret. The cache now follows the same endpoint, path-style, and credential settings as media delivery, including credentials that refresh (SSO, assume-role, session tokens).
 - Changed the startup S3 connectivity check from `GetBucketLocation` to `HeadBucket`, which needs only `s3:ListBucket` instead of `s3:GetBucketLocation`, often missing from minimal IAM policies.
 - Added `FailOnStartupCheck` (default `true`, unchanged behavior). When set to `false`, a failed startup connectivity check is logged as an error and the site starts anyway.
+- Restricted the smoke endpoints (`/smoke/health`, `/smoke/media-upload`) to the `Development` environment. Setting `AF_SMOKE_TESTS=1` on a staging or production host no longer exposes an unauthenticated upload endpoint.
 
 ## 1.4.2 - 2026-09-08
 
