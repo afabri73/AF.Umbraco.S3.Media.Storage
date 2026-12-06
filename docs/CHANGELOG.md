@@ -8,6 +8,12 @@
 - Removed `UpgradeUnattended` from the tracked configuration of the four compatibility hosts, so running them in debug can no longer upgrade an existing database schema unattended.
 - Updated `AWSSDK.S3` to `4.0.104.12` and `AWSSDK.Extensions.NETCore.Setup` to `4.0.102.11`, keeping both on the same `AWSSDK.Core` 4.0 line, and kept `SixLabors.ImageSharp.Web.Providers.AWS` on `3.2.0` so the package stays on the ImageSharp 3.x line used by Umbraco 15-18.
 - Updated the test project dependencies (`Microsoft.NET.Test.Sdk` 17.14.2, `xunit` 2.9.3, `xunit.runner.visualstudio` 4.0.2, `coverlet.collector` 8.0.1) and the Umbraco 17 and 18 compatibility hosts to 17.8.2 and 18.3.2.
+- Fixed direct media delivery returning the whole object for `Range: bytes=0-0` while declaring a one-byte `Content-Range`.
+- Fixed partial (`206`) media responses using `application/octet-stream`; they now carry the object's real content type and `Content-Length`, restoring video and audio playback on Safari and iOS.
+- Fixed S3 object responses never being disposed after streaming, which could exhaust the pooled HTTP connections to S3 under load.
+- Fixed conditional media requests: preconditions are now evaluated locally against a single S3 metadata read, a failed `If-Unmodified-Since` or `If-Match` returns `412` instead of HTTP 500, `If-Range` is honored, and malformed date headers are ignored instead of failing the request.
+- Fixed byte ranges that end beyond the object or use a suffix longer than the object returning `416`; they are now truncated as RFC 9110 requires, while ranges starting beyond the object return `416` instead of an empty partial response. Multipart range bodies now use CRLF delimiters.
+- Changed direct media delivery to serve only `GET` and `HEAD`: `HEAD` returns headers without downloading the object, other methods continue through the pipeline, and empty objects no longer request an impossible byte range from S3.
 
 ## 1.4.2 - 2026-09-08
 

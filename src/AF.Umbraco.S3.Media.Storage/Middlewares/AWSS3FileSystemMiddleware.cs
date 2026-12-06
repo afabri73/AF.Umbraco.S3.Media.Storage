@@ -1,6 +1,7 @@
 ﻿using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Headers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
@@ -152,8 +153,16 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         }
 
         /// <summary>
-        /// Handles the request async operation.
+        /// Serves the requested media object from S3, applying HTTP conditional requests and byte ranges.
         /// </summary>
+        /// <remarks>
+        /// Only GET and HEAD requests are served; other methods continue through the pipeline.
+        /// Conditional headers are evaluated locally against a single unconditional metadata read,
+        /// following the precedence defined by RFC 9110 section 13.2.2.
+        /// </remarks>
+        /// <param name="context">The current HTTP context.</param>
+        /// <param name="next">The next middleware in the pipeline.</param>
+        /// <returns>A task that completes when the response has been written or delegated.</returns>
         private async Task HandleRequestAsync(HttpContext context, RequestDelegate next)
         {
             var request = context.Request;
@@ -161,6 +170,14 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
 
             if (!context.Request.Path.StartsWithSegments(_rootPath, StringComparison.InvariantCultureIgnoreCase))
             {
+                await next(context).ConfigureAwait(false);
+                return;
+            }
+
+            bool isHead = HttpMethods.IsHead(request.Method);
+            if (!isHead && !HttpMethods.IsGet(request.Method))
+            {
+                // Media delivery is read-only; other methods are left to the remaining pipeline.
                 await next(context).ConfigureAwait(false);
                 return;
             }
@@ -179,15 +196,18 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
             }
 
             string containerPath = $"{_containerRootPath.TrimEnd('/')}/{(request.Path.Value[_rootPath.Length..]).TrimStart('/')}";
-
-            var s3RequestConditions = GetAccessCondition(context.Request, containerPath, _bucketName);
-            var ignoreRange = false;
-
+            CancellationToken cancellationToken = context.RequestAborted;
 
             GetObjectMetadataResponse objectProperties;
             try
             {
-                objectProperties = (await _s3Client.GetObjectMetadataAsync(s3RequestConditions));
+                objectProperties = await _s3Client.GetObjectMetadataAsync(
+                    new GetObjectMetadataRequest
+                    {
+                        BucketName = _bucketName,
+                        Key = containerPath
+                    },
+                    cancellationToken).ConfigureAwait(false);
             }
             catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
@@ -195,54 +215,17 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
                 await next(context).ConfigureAwait(false);
                 return;
             }
-            catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.PreconditionFailed)
-            {
-                // If-Range or If-Unmodified-Since is not met
-                // if the resource has been modified, we need to send the whole file back with a 200 OK
-                // a Content-Range header is needed with the new length
-                ignoreRange = true;
-                objectProperties = await _s3Client.GetObjectMetadataAsync(s3RequestConditions).ConfigureAwait(false);
-                response.Headers.Append("Content-Range", $"bytes */{objectProperties.Headers.ContentLength}");
-            }
-            catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotModified)
-            {
-                // If-None-Match or If-Modified-Since is not met
-                // we need to pass the status code back to the client
-                // so it knows it can reuse the cached data
-                response.StatusCode = (int)HttpStatusCode.NotModified;
-                return;
-            }
-            // for some reason we get an internal exception type with the message
-            // and not a request failed with status NotModified :(
-            catch (Exception ex) when (ex.Message == "The condition specified using HTTP conditional header(s) is not met.")
-            {
-                if (s3RequestConditions != null
-                    && (s3RequestConditions.EtagToMatch != "" || s3RequestConditions.UnmodifiedSinceDate != DateTime.MinValue))
-                {
-                    // If-Range or If-Unmodified-Since is not met
-                    // if the resource has been modified, we need to send the whole file back with a 200 OK
-                    // a Content-Range header is needed with the new length
-                    ignoreRange = true;
-                    objectProperties = await _s3Client.GetObjectMetadataAsync(s3RequestConditions).ConfigureAwait(false);
-                    response.Headers.Append("Content-Range", $"bytes */{objectProperties.ContentLength}");
-                }
-                else
-                {
-                    // If-None-Match or If-Modified-Since is not met
-                    // we need to pass the status code back to the client
-                    // so it knows it can reuse the cached data
-                    response.StatusCode = (int)HttpStatusCode.NotModified;
-                    return;
-                }
-            }
-            catch (TaskCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 // client cancelled the request before it could finish, just ignore
                 return;
             }
 
-            var responseHeaders = response.GetTypedHeaders();
+            long contentLength = objectProperties.ContentLength;
+            DateTimeOffset? lastModified = TruncateToSeconds(objectProperties.LastModified);
+            EntityTagHeaderValue entityTag = ParseEntityTag(objectProperties.ETag);
 
+            var responseHeaders = response.GetTypedHeaders();
             responseHeaders.CacheControl =
                 new CacheControlHeaderValue
                 {
@@ -250,239 +233,295 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
                     MustRevalidate = true,
                     MaxAge = _maxAge,
                 };
-
-            responseHeaders.LastModified = objectProperties.LastModified;
-            responseHeaders.ETag = new EntityTagHeaderValue($"{objectProperties.ETag}");
+            responseHeaders.LastModified = lastModified;
+            responseHeaders.ETag = entityTag;
             responseHeaders.Append(HeaderNames.Vary, "Accept-Encoding");
-
-            var requestHeaders = request.GetTypedHeaders();
-
-            var rangeHeader = requestHeaders.Range;
-
-            if (!ignoreRange && rangeHeader != null)
-            {
-                if (!ValidateRanges(rangeHeader.Ranges, objectProperties.ContentLength))
-                {
-                    // no ranges could be parsed
-                    response.Clear();
-                    response.StatusCode = (int)HttpStatusCode.RequestedRangeNotSatisfiable;
-                    responseHeaders.ContentRange = new ContentRangeHeaderValue(objectProperties.ContentLength);
-                    return;
-                }
-
-                if (rangeHeader.Ranges.Count == 1)
-                {
-                    var range = rangeHeader.Ranges.First();
-                    var contentRange = GetRangeHeader(objectProperties, range);
-                    response.ContentType = "application/octet-stream";
-                    response.StatusCode = StatusCodes.Status206PartialContent;
-                    responseHeaders.Append(HeaderNames.AcceptRanges, "bytes");
-                    responseHeaders.ContentRange = contentRange;
-
-                    await DownloadRangeToStreamAsync(_s3Client, objectProperties, response.Body, contentRange,
-                        context.RequestAborted,
-                        _bucketName, containerPath);
-
-                    return;
-                }
-
-                if (rangeHeader.Ranges.Count > 1)
-                {
-                    // handle multipart ranges
-                    var boundary = Guid.NewGuid().ToString();
-                    response.StatusCode = (int)HttpStatusCode.PartialContent;
-                    response.ContentType = $"multipart/byteranges; boundary={boundary}";
-
-                    foreach (var range in rangeHeader.Ranges)
-                    {
-                        var contentRange = GetRangeHeader(objectProperties, range);
-
-                        await response.WriteAsync($"--{boundary}").ConfigureAwait(false);
-                        await response.WriteAsync("\n").ConfigureAwait(false);
-                        await response.WriteAsync($"{HeaderNames.ContentType}: {objectProperties.Headers.ContentType}").ConfigureAwait(false);
-                        await response.WriteAsync("\n").ConfigureAwait(false);
-                        await response.WriteAsync($"{HeaderNames.ContentRange}: {contentRange}").ConfigureAwait(false);
-                        await response.WriteAsync("\n").ConfigureAwait(false);
-                        await response.WriteAsync("\n").ConfigureAwait(false);
-
-                        await DownloadRangeToStreamAsync(_s3Client, objectProperties, response.Body, contentRange, context.RequestAborted,
-                            _bucketName, containerPath).ConfigureAwait(false);
-                        await response.WriteAsync("\n").ConfigureAwait(false);
-                    }
-
-                    await response.WriteAsync($"--{boundary}--").ConfigureAwait(false);
-                    await response.WriteAsync("\n").ConfigureAwait(false);
-                    return;
-                }
-            }
-            response.StatusCode = (int)HttpStatusCode.OK;
-            response.ContentType = objectProperties.Headers.ContentType;
-            responseHeaders.ContentLength = objectProperties.ContentLength;
             responseHeaders.Append(HeaderNames.AcceptRanges, "bytes");
 
-            await response.StartAsync().ConfigureAwait(false);
-            await DownloadRangeToStreamAsync(_s3Client, response.Body, 0L, objectProperties.ContentLength, context.RequestAborted, _bucketName, containerPath).ConfigureAwait(false);
-        }
-
-        /// <summary>
-        /// Gets access Condition.
-        /// </summary>
-        private static GetObjectMetadataRequest GetAccessCondition(HttpRequest request, string key, string bucketName)
-        {
-            var range = request.Headers["Range"];
-
-            var getObjectMetadataRequest = new GetObjectMetadataRequest
+            var requestHeaders = request.GetTypedHeaders();
+            int? preconditionStatus = EvaluatePreconditions(requestHeaders, entityTag, lastModified);
+            if (preconditionStatus.HasValue)
             {
-                Key = key,
-                BucketName = bucketName
-            };
-            if (string.IsNullOrEmpty(range))
-            {
-                // etag
-                var ifNoneMatch = request.Headers["If-None-Match"];
-                if (!string.IsNullOrEmpty(ifNoneMatch))
-                {
-                    getObjectMetadataRequest.EtagToNotMatch = ifNoneMatch;
-                    return getObjectMetadataRequest;
-                }
-
-                var ifModifiedSince = request.Headers["If-Modified-Since"];
-                if (!string.IsNullOrEmpty(ifModifiedSince))
-                {
-                    getObjectMetadataRequest.ModifiedSinceDate =
-                        DateTime.Parse(ifModifiedSince, CultureInfo.InvariantCulture);
-                    return getObjectMetadataRequest;
-                }
-            }
-            else
-            {
-                // handle If-Range header, it can be either an etag or a date
-                // see https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Range and https://tools.ietf.org/html/rfc7233#section-3.2
-                var ifRange = request.Headers["If-Range"];
-                if (!string.IsNullOrEmpty(ifRange))
-                {
-                    var conditions = new GetObjectMetadataRequest();
-
-                    if (DateTime.TryParse(ifRange, out var date))
-                    {
-                        conditions.UnmodifiedSinceDate = date;
-                    }
-                    else
-                    {
-                        conditions.EtagToMatch = ifRange;
-                    }
-                }
-
-                var ifUnmodifiedSince = request.Headers["If-Unmodified-Since"];
-                if (!string.IsNullOrEmpty(ifUnmodifiedSince))
-                {
-
-                    getObjectMetadataRequest.UnmodifiedSinceDate =
-                        DateTime.Parse(ifUnmodifiedSince, CultureInfo.InvariantCulture);
-                    return getObjectMetadataRequest;
-                }
-            }
-
-            return getObjectMetadataRequest;
-        }
-
-        /// <summary>
-        /// Validates ranges.
-        /// </summary>
-        private static bool ValidateRanges(ICollection<RangeItemHeaderValue> ranges, long length)
-        {
-            if (ranges.Count == 0)
-                return false;
-
-            foreach (var range in ranges)
-            {
-                if (range.From > range.To)
-                    return false;
-                if (range.To >= length)
-                    return false;
-            }
-
-            return true;
-        }
-
-        /// <summary>
-        /// Gets range Header.
-        /// </summary>
-        private static ContentRangeHeaderValue GetRangeHeader(GetObjectMetadataResponse properties, RangeItemHeaderValue range)
-        {
-            var length = properties.ContentLength - 1;
-
-            long from;
-            long to;
-            if (range.To.HasValue)
-            {
-                if (range.From.HasValue)
-                {
-                    to = Math.Min(range.To.Value, length);
-                    from = range.From.Value;
-                }
-                else
-                {
-                    to = length;
-                    from = Math.Max(properties.ContentLength - range.To.Value, 0L);
-                }
-            }
-            else if (range.From.HasValue)
-            {
-                to = length;
-                from = range.From.Value;
-            }
-            else
-            {
-                to = length;
-                from = 0L;
-            }
-
-            return new ContentRangeHeaderValue(from, to, properties.ContentLength);
-        }
-
-        /// <summary>
-        /// Downloads range To Stream asynchronously.
-        /// </summary>
-        private static async Task DownloadRangeToStreamAsync(IAmazonS3 s3Client, GetObjectMetadataResponse properties,
-            Stream outputStream, ContentRangeHeaderValue contentRange, CancellationToken cancellationToken, string bucketName, string key)
-        {
-            var fileSize = properties.ContentLength;
-            var startGroup = contentRange.From.GetValueOrDefault(0L);
-            var endGroup = contentRange.To.GetValueOrDefault(0L);
-            var start = startGroup > 0 ? Convert.ToInt64(startGroup) : 0;
-            var end = endGroup > 0 ? Convert.ToInt64(endGroup) : fileSize - 1;
-
-            if (start > fileSize || end >= fileSize)
-            {
+                response.StatusCode = preconditionStatus.Value;
                 return;
             }
 
-            await DownloadRangeToStreamAsync(s3Client, outputStream, start, end, cancellationToken, bucketName, key).ConfigureAwait(false);
+            string contentType = objectProperties.Headers.ContentType;
+            RangeHeaderValue rangeHeader = isHead ? null : requestHeaders.Range;
+
+            if (rangeHeader != null
+                && string.Equals(rangeHeader.Unit.ToString(), "bytes", StringComparison.OrdinalIgnoreCase)
+                && IsRangeConditionSatisfied(requestHeaders.IfRange, entityTag, lastModified))
+            {
+                IReadOnlyList<ByteRangeSegment> ranges = NormalizeRanges(rangeHeader.Ranges, contentLength);
+
+                if (ranges.Count == 0)
+                {
+                    response.StatusCode = StatusCodes.Status416RangeNotSatisfiable;
+                    responseHeaders.ContentRange = new ContentRangeHeaderValue(contentLength);
+                    return;
+                }
+
+                if (ranges.Count == 1)
+                {
+                    ByteRangeSegment range = ranges[0];
+                    response.StatusCode = StatusCodes.Status206PartialContent;
+                    response.ContentType = contentType;
+                    responseHeaders.ContentRange = new ContentRangeHeaderValue(range.From, range.To, contentLength);
+                    responseHeaders.ContentLength = range.Length;
+
+                    await CopyObjectRangeAsync(_s3Client, _bucketName, containerPath, range.From, range.To, response.Body, cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
+                await WriteMultipartRangesAsync(response, ranges, contentLength, contentType, containerPath, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            response.StatusCode = StatusCodes.Status200OK;
+            response.ContentType = contentType;
+            responseHeaders.ContentLength = contentLength;
+
+            if (isHead || contentLength == 0)
+            {
+                // HEAD responses carry headers only, and an empty object has no byte range to request.
+                return;
+            }
+
+            await response.StartAsync(cancellationToken).ConfigureAwait(false);
+            await CopyObjectRangeAsync(_s3Client, _bucketName, containerPath, 0L, contentLength - 1, response.Body, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// Downloads range To Stream asynchronously.
+        /// Writes a <c>multipart/byteranges</c> response containing every requested range.
         /// </summary>
-        private static async Task DownloadRangeToStreamAsync(IAmazonS3 s3Client, Stream outputStream,
-            long start, long end, CancellationToken cancellationToken, string bucketName, string key)
+        /// <param name="response">The response to write.</param>
+        /// <param name="ranges">The normalized, satisfiable ranges.</param>
+        /// <param name="contentLength">The complete object length.</param>
+        /// <param name="contentType">The object content type.</param>
+        /// <param name="key">The S3 object key.</param>
+        /// <param name="cancellationToken">The request cancellation token.</param>
+        /// <returns>A task that completes when every part has been written.</returns>
+        private async Task WriteMultipartRangesAsync(HttpResponse response, IReadOnlyList<ByteRangeSegment> ranges,
+            long contentLength, string contentType, string key, CancellationToken cancellationToken)
+        {
+            const string NewLine = "\r\n";
+            string boundary = Guid.NewGuid().ToString("N");
+            response.StatusCode = StatusCodes.Status206PartialContent;
+            response.ContentType = $"multipart/byteranges; boundary={boundary}";
+
+            foreach (ByteRangeSegment range in ranges)
+            {
+                var partHeaders = new System.Text.StringBuilder()
+                    .Append("--").Append(boundary).Append(NewLine);
+                if (!string.IsNullOrEmpty(contentType))
+                {
+                    partHeaders.Append(HeaderNames.ContentType).Append(": ").Append(contentType).Append(NewLine);
+                }
+
+                partHeaders
+                    .Append(HeaderNames.ContentRange).Append(": ")
+                    .Append(new ContentRangeHeaderValue(range.From, range.To, contentLength)).Append(NewLine)
+                    .Append(NewLine);
+
+                await response.WriteAsync(partHeaders.ToString(), cancellationToken).ConfigureAwait(false);
+                await CopyObjectRangeAsync(_s3Client, _bucketName, key, range.From, range.To, response.Body, cancellationToken).ConfigureAwait(false);
+                await response.WriteAsync(NewLine, cancellationToken).ConfigureAwait(false);
+            }
+
+            await response.WriteAsync($"--{boundary}--{NewLine}", cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Evaluates the request preconditions against the current object state.
+        /// </summary>
+        /// <param name="requestHeaders">The typed request headers; malformed values are exposed as absent.</param>
+        /// <param name="entityTag">The current object entity tag, or <see langword="null" /> when unknown.</param>
+        /// <param name="lastModified">The current object modification date truncated to whole seconds.</param>
+        /// <returns>
+        /// <see cref="StatusCodes.Status412PreconditionFailed" />, <see cref="StatusCodes.Status304NotModified" />,
+        /// or <see langword="null" /> when the request must be served.
+        /// </returns>
+        internal static int? EvaluatePreconditions(RequestHeaders requestHeaders, EntityTagHeaderValue entityTag, DateTimeOffset? lastModified)
+        {
+            IList<EntityTagHeaderValue> ifMatch = requestHeaders.IfMatch;
+            if (ifMatch?.Count > 0)
+            {
+                if (!ifMatch.Any(tag => tag.Equals(EntityTagHeaderValue.Any) || (entityTag != null && tag.Compare(entityTag, useStrongComparison: true))))
+                {
+                    return StatusCodes.Status412PreconditionFailed;
+                }
+            }
+            else if (requestHeaders.IfUnmodifiedSince is DateTimeOffset ifUnmodifiedSince
+                && lastModified.HasValue
+                && lastModified.Value > ifUnmodifiedSince)
+            {
+                return StatusCodes.Status412PreconditionFailed;
+            }
+
+            IList<EntityTagHeaderValue> ifNoneMatch = requestHeaders.IfNoneMatch;
+            if (ifNoneMatch?.Count > 0)
+            {
+                if (ifNoneMatch.Any(tag => tag.Equals(EntityTagHeaderValue.Any) || (entityTag != null && tag.Compare(entityTag, useStrongComparison: false))))
+                {
+                    return StatusCodes.Status304NotModified;
+                }
+            }
+            else if (requestHeaders.IfModifiedSince is DateTimeOffset ifModifiedSince
+                && lastModified.HasValue
+                && lastModified.Value <= ifModifiedSince)
+            {
+                return StatusCodes.Status304NotModified;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Determines whether an <c>If-Range</c> condition allows a partial response.
+        /// </summary>
+        /// <param name="ifRange">The parsed <c>If-Range</c> header, or <see langword="null" /> when absent or malformed.</param>
+        /// <param name="entityTag">The current object entity tag.</param>
+        /// <param name="lastModified">The current object modification date truncated to whole seconds.</param>
+        /// <returns><see langword="true" /> when the range can be applied; otherwise the full object must be sent.</returns>
+        internal static bool IsRangeConditionSatisfied(RangeConditionHeaderValue ifRange, EntityTagHeaderValue entityTag, DateTimeOffset? lastModified)
+        {
+            if (ifRange == null)
+            {
+                return true;
+            }
+
+            if (ifRange.EntityTag != null)
+            {
+                return entityTag != null && ifRange.EntityTag.Compare(entityTag, useStrongComparison: true);
+            }
+
+            return ifRange.LastModified.HasValue
+                && lastModified.HasValue
+                && ifRange.LastModified.Value == lastModified.Value;
+        }
+
+        /// <summary>
+        /// Converts requested byte ranges into satisfiable, inclusive offsets within the object.
+        /// </summary>
+        /// <remarks>
+        /// Last positions beyond the object are truncated to its final byte, suffix ranges longer than the
+        /// object cover the whole object, and ranges starting beyond the object are discarded (RFC 9110 section 14.1.2).
+        /// </remarks>
+        /// <param name="ranges">The requested ranges.</param>
+        /// <param name="contentLength">The object length in bytes.</param>
+        /// <returns>The satisfiable ranges in request order; empty when none can be served.</returns>
+        internal static IReadOnlyList<ByteRangeSegment> NormalizeRanges(IEnumerable<RangeItemHeaderValue> ranges, long contentLength)
+        {
+            var result = new List<ByteRangeSegment>();
+            if (ranges == null || contentLength <= 0)
+            {
+                return result;
+            }
+
+            long lastByte = contentLength - 1;
+            foreach (RangeItemHeaderValue range in ranges)
+            {
+                if (range.From.HasValue)
+                {
+                    long from = range.From.Value;
+                    if (from > lastByte)
+                    {
+                        continue;
+                    }
+
+                    long to = range.To.HasValue ? Math.Min(range.To.Value, lastByte) : lastByte;
+                    if (to >= from)
+                    {
+                        result.Add(new ByteRangeSegment(from, to));
+                    }
+                }
+                else if (range.To.HasValue && range.To.Value > 0)
+                {
+                    long from = Math.Max(contentLength - range.To.Value, 0L);
+                    result.Add(new ByteRangeSegment(from, lastByte));
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Copies an inclusive byte range of an S3 object to the output stream and releases the S3 response.
+        /// </summary>
+        /// <param name="s3Client">The S3 client.</param>
+        /// <param name="bucketName">The bucket name.</param>
+        /// <param name="key">The object key.</param>
+        /// <param name="from">The first byte to copy.</param>
+        /// <param name="to">The last byte to copy, inclusive.</param>
+        /// <param name="outputStream">The destination stream.</param>
+        /// <param name="cancellationToken">The request cancellation token.</param>
+        /// <returns>A task that completes when the range has been copied or the client disconnected.</returns>
+        private static async Task CopyObjectRangeAsync(IAmazonS3 s3Client, string bucketName, string key,
+            long from, long to, Stream outputStream, CancellationToken cancellationToken)
         {
             try
             {
-                GetObjectRequest request = new()
+                var request = new GetObjectRequest
                 {
                     BucketName = bucketName,
                     Key = key,
-                    ByteRange = new ByteRange(start, end)
+                    ByteRange = new ByteRange(from, to)
                 };
 
-                var response = await s3Client.GetObjectAsync(request, cancellationToken).ConfigureAwait(false);
+                // Disposing the response returns the underlying HTTP connection to the pool.
+                using GetObjectResponse response = await s3Client.GetObjectAsync(request, cancellationToken).ConfigureAwait(false);
                 await response.ResponseStream.CopyToAsync(outputStream, cancellationToken).ConfigureAwait(false);
             }
-            catch (TaskCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 // client cancelled the request before it could finish, just ignore
             }
+        }
+
+        /// <summary>
+        /// Parses the S3 entity tag into a typed header value.
+        /// </summary>
+        /// <param name="etag">The raw S3 entity tag, quoted or unquoted.</param>
+        /// <returns>The typed entity tag, or <see langword="null" /> when S3 did not return a valid value.</returns>
+        private static EntityTagHeaderValue ParseEntityTag(string etag)
+        {
+            if (string.IsNullOrWhiteSpace(etag))
+            {
+                return null;
+            }
+
+            string value = etag.StartsWith('"') || etag.StartsWith("W/", StringComparison.Ordinal) ? etag : $"\"{etag}\"";
+            return EntityTagHeaderValue.TryParse(value, out EntityTagHeaderValue parsed) ? parsed : null;
+        }
+
+        /// <summary>
+        /// Truncates a modification date to whole seconds, the precision of HTTP dates.
+        /// </summary>
+        /// <param name="value">The S3 modification date.</param>
+        /// <returns>The truncated UTC date, or <see langword="null" /> when unknown.</returns>
+        private static DateTimeOffset? TruncateToSeconds(DateTime? value)
+        {
+            if (!value.HasValue)
+            {
+                return null;
+            }
+
+            DateTime utc = value.Value.Kind == DateTimeKind.Local ? value.Value.ToUniversalTime() : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
+            return new DateTimeOffset(utc.Ticks - (utc.Ticks % TimeSpan.TicksPerSecond), TimeSpan.Zero);
+        }
+
+        /// <summary>
+        /// Represents an inclusive, satisfiable byte range within an S3 object.
+        /// </summary>
+        /// <param name="From">The first byte offset.</param>
+        /// <param name="To">The last byte offset, inclusive.</param>
+        internal readonly record struct ByteRangeSegment(long From, long To)
+        {
+            /// <summary>
+            /// Gets the number of bytes covered by the range.
+            /// </summary>
+            public long Length => To - From + 1;
         }
 
         /// <summary>

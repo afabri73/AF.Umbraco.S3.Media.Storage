@@ -255,6 +255,7 @@ public sealed class AWSS3FileSystemMiddlewareImageSharpTests
     private static DefaultHttpContext CreateMediaContext(string queryString)
     {
         var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
         context.Request.Path = "/media/example.png";
         context.Request.QueryString = new QueryString(queryString);
         context.Response.Body = new MemoryStream();
