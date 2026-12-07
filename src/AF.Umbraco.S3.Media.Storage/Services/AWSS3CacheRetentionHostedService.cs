@@ -39,7 +39,7 @@ namespace AF.Umbraco.S3.Media.Storage.Services
         private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(1);
 
         /// <summary>
-        /// Normal-mode interval between sweeps.
+        /// Normal-mode interval between sweeps when <see cref="AWSS3CacheRetentionOptions.SweepIntervalHours" /> is not positive.
         /// </summary>
         private static readonly TimeSpan DefaultSweepInterval = TimeSpan.FromHours(12);
 
@@ -204,7 +204,7 @@ namespace AF.Umbraco.S3.Media.Storage.Services
             return new RetentionSettings(
                 retention.Enabled,
                 TimeSpan.FromDays(retention.NumberOfDays > 0 ? retention.NumberOfDays : 90),
-                DefaultSweepInterval);
+                retention.SweepIntervalHours > 0 ? TimeSpan.FromHours(retention.SweepIntervalHours) : DefaultSweepInterval);
         }
 
         /// <summary>

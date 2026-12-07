@@ -25,6 +25,10 @@ The file system options are validated when the host starts. A missing `BucketNam
 
 `Umbraco:Storage:AWSS3:Media:FailOnStartupCheck` (default `true`) decides whether a failed `HeadBucket` connectivity check at startup blocks the application. With `false`, the failure is logged as an error and the site starts.
 
+`Umbraco:Storage:AWSS3:Media:BrowserCacheMaxAgeDays` (default `7`, range `0`-`365`) is the `Cache-Control: max-age` sent with media served directly from S3. Responses also carry `must-revalidate`, an `ETag`, and `Last-Modified`, so once the lifetime expires browsers revalidate with a conditional request and get `304 Not Modified` when the object is unchanged. `0` makes browsers revalidate on every request. It does not affect ImageSharp-processed images, whose browser cache lifetime is set by Umbraco's ImageSharp settings (`Umbraco:CMS:Imaging:Cache:BrowserMaxAge`).
+
+`Umbraco:Storage:AWSS3:Media:CacheRetention:SweepIntervalHours` (default `12`, range `1`-`720`) is the interval between two retention sweeps outside test mode. Each sweep lists every object under the cache prefix, so a shorter interval removes expired objects sooner at the cost of more S3 list requests. The first sweep starts one minute after startup, and a failed sweep is retried after one minute; these two delays are fixed.
+
 Both values are normalized by trimming leading/trailing slashes, converting backslashes to forward slashes, removing empty path segments, and lowercasing the prefix. Empty values fall back to their defaults.
 
 These settings do not change the public Umbraco media URL path. Public URLs continue to use `Umbraco:CMS:Global:UmbracoMediaPath` (normally `/media`) unless `BucketHostName` is configured for CDN/S3-hosted public URLs.
@@ -105,7 +109,7 @@ To narrow the object statement, list only the prefixes the package writes, for e
 `Umbraco:Storage:AWSS3:Media:CacheRetention:TestModeEnable` is meant only for local tests of the retention sweep. When it is `true`:
 
 - it overrides `Enabled`, so the sweep runs even if retention is disabled;
-- the sweep runs every `TestModeSweepSeconds` (default 30 seconds) instead of every 12 hours, listing the whole cache prefix each time;
+- the sweep runs every `TestModeSweepSeconds` (default 30 seconds) instead of every `SweepIntervalHours` (default 12 hours), listing the whole cache prefix each time;
 - every cached object older than `TestModeMaxAgeMinutes` (default 10 minutes) is deleted, so ImageSharp has to regenerate most transformed images.
 
 On a production site this multiplies S3 list and delete requests and empties the image cache continuously. Keep it `false` outside test environments.

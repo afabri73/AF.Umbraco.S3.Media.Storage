@@ -129,6 +129,20 @@ public sealed class AWSS3CacheRetentionHostedServiceTests
         Assert.Equal(TimeSpan.FromSeconds(15), settings.Interval);
     }
 
+    /// <summary>
+    /// Verifies that the normal-mode sweep interval defaults to 12 hours and follows <see cref="AWSS3CacheRetentionOptions.SweepIntervalHours" />.
+    /// </summary>
+    [Fact]
+    public void GetSettings_NormalMode_UsesConfiguredSweepInterval()
+    {
+        AWSS3FileSystemOptions options = S3TestInfrastructure.CreateOptions();
+        Assert.Equal(TimeSpan.FromHours(12), AWSS3CacheRetentionHostedService.GetSettings(options).Interval);
+
+        options.CacheRetention = new AWSS3CacheRetentionOptions { SweepIntervalHours = 3 };
+
+        Assert.Equal(TimeSpan.FromHours(3), AWSS3CacheRetentionHostedService.GetSettings(options).Interval);
+    }
+
     private static AWSS3CacheRetentionHostedService CreateService(TestAmazonS3Client client, AWSS3CacheRetentionOptions retention)
     {
         AWSS3FileSystemOptions options = S3TestInfrastructure.CreateOptions();
