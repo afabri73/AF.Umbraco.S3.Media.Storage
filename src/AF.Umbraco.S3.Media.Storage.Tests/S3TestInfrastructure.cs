@@ -101,6 +101,7 @@ internal sealed class TestAmazonS3Client : AmazonS3Client
 
     internal CancellationToken LastMetadataCancellationToken { get; private set; }
 
+    /// <inheritdoc />
     public override Task<GetObjectMetadataResponse> GetObjectMetadataAsync(
         GetObjectMetadataRequest request,
         CancellationToken cancellationToken = default)
@@ -113,6 +114,7 @@ internal sealed class TestAmazonS3Client : AmazonS3Client
             ?? Task.FromResult(new GetObjectMetadataResponse());
     }
 
+    /// <inheritdoc />
     public override Task<GetObjectResponse> GetObjectAsync(
         GetObjectRequest request,
         CancellationToken cancellationToken = default)
@@ -123,6 +125,7 @@ internal sealed class TestAmazonS3Client : AmazonS3Client
             ?? Task.FromResult(new GetObjectResponse { ResponseStream = new MemoryStream() });
     }
 
+    /// <inheritdoc />
     public override Task<ListObjectsResponse> ListObjectsAsync(
         ListObjectsRequest request,
         CancellationToken cancellationToken = default)
@@ -132,18 +135,21 @@ internal sealed class TestAmazonS3Client : AmazonS3Client
             ?? Task.FromResult(new ListObjectsResponse());
     }
 
+    /// <inheritdoc />
     public override Task<HeadBucketResponse> HeadBucketAsync(
         HeadBucketRequest request,
         CancellationToken cancellationToken = default) =>
         HeadBucketHandler?.Invoke(request, cancellationToken)
             ?? Task.FromResult(new HeadBucketResponse());
 
+    /// <inheritdoc />
     public override Task<PutObjectResponse> PutObjectAsync(
         PutObjectRequest request,
         CancellationToken cancellationToken = default) =>
         PutHandler?.Invoke(request, cancellationToken)
             ?? Task.FromResult(new PutObjectResponse());
 
+    /// <inheritdoc />
     public override Task<ListObjectsV2Response> ListObjectsV2Async(
         ListObjectsV2Request request,
         CancellationToken cancellationToken = default)
@@ -153,6 +159,7 @@ internal sealed class TestAmazonS3Client : AmazonS3Client
             ?? Task.FromResult(new ListObjectsV2Response());
     }
 
+    /// <inheritdoc />
     public override Task<DeleteObjectsResponse> DeleteObjectsAsync(
         DeleteObjectsRequest request,
         CancellationToken cancellationToken = default)
@@ -162,6 +169,7 @@ internal sealed class TestAmazonS3Client : AmazonS3Client
             ?? Task.FromResult(new DeleteObjectsResponse());
     }
 
+    /// <inheritdoc />
     public override Task<DeleteObjectResponse> DeleteObjectAsync(
         DeleteObjectRequest request,
         CancellationToken cancellationToken = default)
@@ -178,6 +186,7 @@ internal sealed class TestAmazonS3Client : AmazonS3Client
 /// <param name="fileSystem">The filesystem returned for every name.</param>
 internal sealed class StaticFileSystemProvider(IAWSS3FileSystem fileSystem) : IAWSS3FileSystemProvider
 {
+    /// <inheritdoc />
     public IAWSS3FileSystem GetFileSystem(string name) => fileSystem;
 }
 
@@ -187,10 +196,13 @@ internal sealed class StaticFileSystemProvider(IAWSS3FileSystem fileSystem) : IA
 /// <param name="options">The options returned for every name.</param>
 internal sealed class StaticOptionsMonitor(AWSS3FileSystemOptions options) : IOptionsMonitor<AWSS3FileSystemOptions>
 {
+    /// <inheritdoc />
     public AWSS3FileSystemOptions CurrentValue => options;
 
+    /// <inheritdoc />
     public AWSS3FileSystemOptions Get(string? name) => options;
 
+    /// <inheritdoc />
     public IDisposable? OnChange(Action<AWSS3FileSystemOptions, string?> listener) => null;
 }
 
@@ -199,6 +211,7 @@ internal sealed class StaticOptionsMonitor(AWSS3FileSystemOptions options) : IOp
 /// </summary>
 internal sealed class TestMimeTypeResolver : IMimeTypeResolver
 {
+    /// <inheritdoc />
     public string Resolve(string path) => "application/octet-stream";
 }
 
@@ -207,30 +220,42 @@ internal sealed class TestMimeTypeResolver : IMimeTypeResolver
 /// </summary>
 internal sealed class TestUmbracoHostingEnvironment : IHostingEnvironment
 {
+    /// <inheritdoc />
     public string ApplicationId => "test";
 
+    /// <inheritdoc />
     public string ApplicationPhysicalPath => "/";
 
+    /// <inheritdoc />
     public string ApplicationVirtualPath => "/";
 
+    /// <inheritdoc />
     public string SiteName => "test";
 
+    /// <inheritdoc />
     public string LocalTempPath => "/tmp";
 
+    /// <inheritdoc />
     public bool IsHosted => true;
 
+    /// <inheritdoc />
     public bool IsDebugMode => false;
 
+    /// <inheritdoc />
     public Uri ApplicationMainUrl => new("https://example.com/");
 
+    /// <inheritdoc />
     public string MapPathWebRoot(string path) => path;
 
+    /// <inheritdoc />
     public string MapPathContentRoot(string path) => path;
 
+    /// <inheritdoc />
     public string ToAbsolute(string virtualPath) => virtualPath.StartsWith("~/", StringComparison.Ordinal)
         ? "/" + virtualPath[2..]
         : virtualPath;
 
+    /// <inheritdoc />
     public void EnsureApplicationMainUrl(Uri? currentApplicationUrl)
     {
     }
@@ -241,15 +266,21 @@ internal sealed class TestUmbracoHostingEnvironment : IHostingEnvironment
 /// </summary>
 internal sealed class TestWebHostEnvironment : Microsoft.AspNetCore.Hosting.IWebHostEnvironment
 {
+    /// <inheritdoc />
     public string ApplicationName { get; set; } = "AF.Umbraco.S3.Media.Storage.Tests";
 
+    /// <inheritdoc />
     public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
 
+    /// <inheritdoc />
     public string WebRootPath { get; set; } = Path.GetTempPath();
 
+    /// <inheritdoc />
     public string EnvironmentName { get; set; } = Microsoft.Extensions.Hosting.Environments.Development;
 
+    /// <inheritdoc />
     public string ContentRootPath { get; set; } = Path.GetTempPath();
 
+    /// <inheritdoc />
     public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
 }

@@ -15,6 +15,11 @@ namespace AF.Umbraco.S3.Media.Storage.Tests;
 /// </summary>
 public sealed class AWSS3FileSystemBucketPrefixTests
 {
+    /// <summary>
+    /// Verifies that the media bucket prefix is trimmed, uses forward slashes, is lowercased, and falls back to <c>media</c> when empty.
+    /// </summary>
+    /// <param name="configuredPrefix">The configured prefix.</param>
+    /// <param name="expectedPrefix">The expected normalized prefix.</param>
     [Theory]
     [InlineData("", "media")]
     [InlineData("   ", "media")]
@@ -27,6 +32,11 @@ public sealed class AWSS3FileSystemBucketPrefixTests
         Assert.Equal(expectedPrefix, options.MediaBucketPrefix);
     }
 
+    /// <summary>
+    /// Verifies that the cache bucket prefix is trimmed, uses forward slashes, is lowercased, and falls back to <c>cache</c> when empty.
+    /// </summary>
+    /// <param name="configuredPrefix">The configured prefix.</param>
+    /// <param name="expectedPrefix">The expected normalized prefix.</param>
     [Theory]
     [InlineData("", "cache")]
     [InlineData("   ", "cache")]
@@ -39,6 +49,9 @@ public sealed class AWSS3FileSystemBucketPrefixTests
         Assert.Equal(expectedPrefix, options.CacheBucketPrefix);
     }
 
+    /// <summary>
+    /// Verifies that a custom media bucket prefix changes the S3 key but not the public media URL when no bucket host is configured.
+    /// </summary>
     [Fact]
     public void GetUrl_CustomMediaBucketPrefixWithoutHost_UsesPublicMediaPath()
     {
@@ -48,6 +61,9 @@ public sealed class AWSS3FileSystemBucketPrefixTests
         Assert.Equal("/media/example.jpg", fileSystem.GetUrl("/media/example.jpg"));
     }
 
+    /// <summary>
+    /// Verifies that, with a bucket host name, public URLs point to the prefixed S3 key behind that host.
+    /// </summary>
     [Fact]
     public void GetUrl_CustomMediaBucketPrefixWithHost_UsesBucketPathBehindHost()
     {
@@ -58,6 +74,9 @@ public sealed class AWSS3FileSystemBucketPrefixTests
         Assert.Equal("https://cdn.example.com/tenant-a/media/example.jpg", fileSystem.GetUrl("/media/example.jpg"));
     }
 
+    /// <summary>
+    /// Verifies that a folder whose name starts with the media prefix, such as <c>media-assets</c>, is not mistaken for the prefix itself.
+    /// </summary>
     [Fact]
     public void ResolveBucketPath_DoesNotTreatSiblingPrefixAsDuplicate()
     {
@@ -67,6 +86,9 @@ public sealed class AWSS3FileSystemBucketPrefixTests
         Assert.Equal("media/media-assets/example.jpg", fileSystem.ResolveBucketPath("/media-assets/example.jpg"));
     }
 
+    /// <summary>
+    /// Verifies that mirrored cache keys use the configured cache prefix in place of the media prefix.
+    /// </summary>
     [Fact]
     public void BuildMirroredCacheKey_CustomPrefixes_UsesConfiguredCacheBucketPrefix()
     {
@@ -103,31 +125,43 @@ public sealed class AWSS3FileSystemBucketPrefixTests
 
     private sealed class TestMimeTypeResolver : IMimeTypeResolver
     {
+        /// <inheritdoc />
         public string Resolve(string path) => "application/octet-stream";
     }
 
     private sealed class TestHostingEnvironment : IHostingEnvironment
     {
+        /// <inheritdoc />
         public string ApplicationId => "test";
 
+        /// <inheritdoc />
         public string ApplicationPhysicalPath => "/";
 
+        /// <inheritdoc />
         public string ApplicationVirtualPath => "/";
 
+        /// <inheritdoc />
         public string SiteName => "test";
 
+        /// <inheritdoc />
         public string LocalTempPath => "/tmp";
 
+        /// <inheritdoc />
         public bool IsHosted => true;
 
+        /// <inheritdoc />
         public bool IsDebugMode => false;
 
+        /// <inheritdoc />
         public Uri ApplicationMainUrl => new("https://example.com/");
 
+        /// <inheritdoc />
         public string MapPathWebRoot(string path) => path;
 
+        /// <inheritdoc />
         public string MapPathContentRoot(string path) => path;
 
+        /// <inheritdoc />
         public string ToAbsolute(string virtualPath)
         {
             if (virtualPath.StartsWith("~/", StringComparison.Ordinal))
@@ -138,6 +172,7 @@ public sealed class AWSS3FileSystemBucketPrefixTests
             return virtualPath;
         }
 
+        /// <inheritdoc />
         public void EnsureApplicationMainUrl(Uri? currentApplicationUrl)
         {
         }
