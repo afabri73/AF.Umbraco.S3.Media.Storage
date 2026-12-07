@@ -33,7 +33,7 @@ Thanks to community contributors:
 
 - Current package version: `1.4.2`
 - Umbraco CMS: `15.x`, `16.x`, `17.x`, `18.x`
-- .NET: `9.0`, `10.0` (Umbraco 18.x requires `10.0`)
+- .NET: `9.0`, `10.0` (Umbraco 17.x and 18.x require `10.0`)
 - AWS SDK for .NET: `AWSSDK.S3` + `AWSSDK.Extensions.NETCore.Setup`
 
 ## Current Release
