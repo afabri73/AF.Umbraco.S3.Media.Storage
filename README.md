@@ -160,6 +160,38 @@ Optional S3 object prefixes:
 
 `DeleteLegacyCachePrefixes` (default `true`) makes media deletes also clean the fixed `cache/` and `cache/cache/` prefixes written by earlier versions, even when `CacheBucketPrefix` is customized. Set it to `false` when the bucket is shared with other content under `cache/`, or once no legacy cache entries remain: deletes then touch only the configured cache prefix and use one S3 list request instead of up to five. The default is planned to become `false` in a future major version.
 
+Optional settings: every key below has a default, so add it to `appsettings*.json` only when you want a different value.
+
+| Setting under `Umbraco:Storage:AWSS3:Media` | Default | Purpose |
+|---|---|---|
+| `UseListObjectsV2` | `false` | Use the S3 `ListObjectsV2` API, recommended by AWS, instead of `ListObjects` (V1) for directory listings, deletes, and cache cleanup. Both return the same keys, so media uploaded by earlier versions keep working without migration. Leave `false` for S3-compatible storage that does not support V2. |
+| `BrowserCacheMaxAgeDays` | `7` | `Cache-Control` max-age, in days, of media served directly from S3 (`0`-`365`). |
+| `InMemoryBufferLimitMB` | `16` | Largest object buffered in memory; larger media use a temporary file (`0`-`2048`). |
+| `FailOnStartupCheck` | `true` | Block startup when the S3 connectivity check fails; `false` logs an error and starts the site. |
+| `DeleteLegacyCachePrefixes` | `true` | Also clean the legacy `cache/` prefixes on delete (see above). |
+| `CacheRetention:SweepIntervalHours` | `12` | Hours between cache retention sweeps (`1`-`720`); see [Cache retention](#cache-retention). |
+
+Example that enables `ListObjectsV2` and a 30-day browser cache:
+
+```json
+{
+  "Umbraco": {
+    "Storage": {
+      "AWSS3": {
+        "Media": {
+          "BucketName": "your-media-bucket",
+          "Region": "eu-west-1",
+          "UseListObjectsV2": true,
+          "BrowserCacheMaxAgeDays": 30
+        }
+      }
+    }
+  }
+}
+```
+
+See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the details of each setting.
+
 For public/open-source repositories, keep placeholders in `appsettings.Development.json` and store real local values in `appsettings.Local.json` (git-ignored).
 
 For standard AWS endpoints, configure only the region and credentials; do not set `ServiceURL`:
@@ -244,6 +276,7 @@ Rules:
 - In normal mode, cleanup uses `NumberOfDays`.
 - In test mode, cleanup sweep/max-age are controlled in seconds/minutes.
 - Cleanup runs in a background service, outside user requests: the first sweep starts one minute after startup, then every `SweepIntervalHours` (default 12, range 1-720; test mode uses `TestModeSweepSeconds`).
+- A failed sweep is retried after 1 minute, then 2, 4, 8 minutes and so on, never longer than `SweepIntervalHours`.
 - `SweepOnThisInstance` (default `true`) decides whether this instance runs the sweep. In load-balanced deployments, keep it `true` on one instance only.
 - For production, an S3 lifecycle rule that expires objects under the cache prefix is the recommended alternative. Set `Enabled` to `false` when you use one. Example rule for the default `cache/` prefix and 90 days:
 

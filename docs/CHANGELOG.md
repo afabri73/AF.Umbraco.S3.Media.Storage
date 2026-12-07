@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added an optional settings table to the README, with defaults and an example that enables `UseListObjectsV2` and a custom browser cache lifetime.
 - Changed failed retention sweeps to retry with exponential backoff (1, 2, 4, 8 minutes and so on, capped at the sweep interval) instead of every minute, so a persistent error such as a missing permission no longer produces a warning and an S3 listing every minute. The warning now reports the attempt number and the next delay.
 - Added `UseListObjectsV2` (default `false`) to list S3 objects with the `ListObjectsV2` API instead of `ListObjects` (V1). Both APIs return the same keys, so media uploaded by earlier versions are found in either mode. The background retention sweep now follows the same setting and uses V1 by default.
 - Fixed V1 listings of more than 1,000 objects without a delimiter (directory deletes and cache cleanup): S3 returns no `NextMarker` in that case, so the listing requested the first page again; it now continues after the last key.
