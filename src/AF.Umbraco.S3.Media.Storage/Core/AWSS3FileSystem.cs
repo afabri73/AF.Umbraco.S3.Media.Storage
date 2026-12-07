@@ -12,8 +12,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Resources;
-using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using Umbraco.Cms.Core.Hosting;
@@ -27,10 +25,6 @@ namespace AF.Umbraco.S3.Media.Storage.Core
     /// </summary>
     public class AWSS3FileSystem : IAWSS3FileSystem
     {
-        /// <summary>
-        /// Gets the log prefix used by this component.
-        /// </summary>
-        private const string LogPrefix = "[AFUS3MS]";
         /// <summary>
         /// Gets the content type provider used by this component.
         /// </summary>
@@ -89,12 +83,6 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// Gets the server side encryption method used by this component.
         /// </summary>
         private readonly ServerSideEncryptionMethod _serverSideEncryptionMethod;
-        /// <summary>
-        /// Gets the resource manager used by this component.
-        /// </summary>
-        private static readonly ResourceManager ResourceManager =
-            new(typeof(AWSS3FileSystem).FullName ?? "AF.Umbraco.S3.Media.Storage.Core.AWSS3FileSystem", typeof(AWSS3FileSystem).Assembly);
-
         /// <summary>
         /// Gets the delimiter used by this component.
         /// </summary>
@@ -365,7 +353,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
 
                 _logger.LogWarning(ex,
                     "{LogPrefix} Invalid image rejected. Path={Path}; FileName={FileName}; ExceptionType={ExceptionType}",
-                    LogPrefix,
+                    AWSS3Localization.LogPrefix,
                     path,
                     fileName,
                     ex.GetType().FullName);
@@ -389,11 +377,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         private string GetLocalizedMessage(string key, params object[] args)
         {
             CultureInfo uiCulture = ResolveUiCulture();
-            var localizedText = ResourceManager.GetString(key, uiCulture)
-                ?? ResourceManager.GetString(key, CultureInfo.GetCultureInfo("en-US"))
-                ?? "An error occurred while processing S3 media storage.";
-
-            return SafeFormat(uiCulture, localizedText, args);
+            return AWSS3Localization.GetMessage(uiCulture, key, "An error occurred while processing S3 media storage.", args);
         }
 
         /// <summary>
@@ -537,7 +521,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             catch (FileNotFoundException) when (ResolveLegacyBucketPath(path) is string legacyKey)
             {
                 Stream result = await OpenKeyAsync(legacyKey, cancellationToken).ConfigureAwait(false);
-                _logger.LogWarning("{LogPrefix} Media path {Path} was resolved through the legacy URL-decoded key {LegacyKey}; re-upload or rename the object to use the literal key.", LogPrefix, path, legacyKey);
+                _logger.LogWarning("{LogPrefix} Media path {Path} was resolved through the legacy URL-decoded key {LegacyKey}; re-upload or rename the object to use the literal key.", AWSS3Localization.LogPrefix, path, legacyKey);
                 return result;
             }
         }
@@ -641,7 +625,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "{LogPrefix} Media file {Key} was deleted, but its cache entries could not be removed; they expire through cache retention.", LogPrefix, resolvedPath);
+                _logger.LogWarning(ex, "{LogPrefix} Media file {Key} was deleted, but its cache entries could not be removed; they expire through cache retention.", AWSS3Localization.LogPrefix, resolvedPath);
             }
         }
 
@@ -853,7 +837,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             catch (FileNotFoundException) when (ResolveLegacyBucketPath(path) is string legacyKey)
             {
                 T result = read(legacyKey);
-                _logger.LogWarning("{LogPrefix} Media path {Path} was resolved through the legacy URL-decoded key {LegacyKey}; re-upload or rename the object to use the literal key.", LogPrefix, path, legacyKey);
+                _logger.LogWarning("{LogPrefix} Media path {Path} was resolved through the legacy URL-decoded key {LegacyKey}; re-upload or rename the object to use the literal key.", AWSS3Localization.LogPrefix, path, legacyKey);
                 return result;
             }
         }
@@ -879,7 +863,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 if (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                     throw new UnauthorizedAccessException(ex.Message, ex);
 
-                _logger.LogError(ex, "{LogPrefix} S3 request failed. ErrorCode={ErrorCode}, Message={Message}.", LogPrefix, ex.ErrorCode, ex.Message);
+                _logger.LogError(ex, "{LogPrefix} S3 request failed. ErrorCode={ErrorCode}, Message={Message}.", AWSS3Localization.LogPrefix, ex.ErrorCode, ex.Message);
                 throw;
             }
         }
@@ -959,7 +943,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
 
             _logger.LogError(ex,
                 "{LogPrefix} S3 operation failed. Operation={Operation}; Bucket={Bucket}; RootUrl={RootUrl}; Path={Path}; ExceptionType={ExceptionType}; InnerExceptionType={InnerExceptionType}; InnerExceptionMessage={InnerExceptionMessage}",
-                LogPrefix,
+                AWSS3Localization.LogPrefix,
                 operation,
                 _bucketName,
                 _rootUrl,
@@ -1362,31 +1346,6 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 || extension.Equals(".avif", StringComparison.OrdinalIgnoreCase);
         }
         /// <summary>
-        /// Handles the safe format operation.
-        /// </summary>
-        private static string SafeFormat(CultureInfo culture, string template, params object[] args)
-        {
-            if (string.IsNullOrEmpty(template))
-            {
-                return string.Empty;
-            }
-
-            try
-            {
-                return string.Format(culture, template, args);
-            }
-            catch (FormatException)
-            {
-                if (args == null || args.Length == 0)
-                {
-                    return template;
-                }
-
-                return template + " " + string.Join(", ", args);
-            }
-        }
-
-        /// <summary>
         /// Resolves ui Culture.
         /// </summary>
         private CultureInfo ResolveUiCulture()
@@ -1397,103 +1356,30 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 return CultureInfo.CurrentUICulture;
             }
 
-            string[] headerCandidates = ["X-UI-Culture", "X-Ui-Culture", "X-UICulture", "X-Umbraco-Culture", "X-UMB-Culture"];
-            foreach (string headerName in headerCandidates)
+            if (AWSS3Localization.TryGetCultureFromHeaders(context.Request, out CultureInfo headerCulture))
             {
-                string headerValue = context.Request.Headers[headerName].ToString();
-                if (!string.IsNullOrWhiteSpace(headerValue) && TryGetCulture(headerValue, out CultureInfo headerCulture))
-                {
-                    return NormalizeSupportedCulture(headerCulture);
-                }
+                return headerCulture;
             }
 
-            if (TryGetCultureFromClaims(context.User, out CultureInfo claimCulture))
+            if (AWSS3Localization.TryGetCultureFromClaims(context.User, out CultureInfo claimCulture))
             {
-                return NormalizeSupportedCulture(claimCulture);
+                return claimCulture;
             }
 
             var backOfficeSecurityAccessor = context.RequestServices.GetService<IBackOfficeSecurityAccessor>();
             string backOfficeLanguage = backOfficeSecurityAccessor?.BackOfficeSecurity?.CurrentUser?.Language;
-            if (!string.IsNullOrWhiteSpace(backOfficeLanguage) && TryGetCulture(backOfficeLanguage, out CultureInfo backOfficeCulture))
+            if (!string.IsNullOrWhiteSpace(backOfficeLanguage) && AWSS3Localization.TryGetCulture(backOfficeLanguage, out CultureInfo backOfficeCulture))
             {
-                return NormalizeSupportedCulture(backOfficeCulture);
+                return backOfficeCulture;
             }
 
-            string acceptLanguage = context.Request.Headers.AcceptLanguage.ToString();
-            if (!string.IsNullOrWhiteSpace(acceptLanguage))
+            if (AWSS3Localization.TryGetCultureFromAcceptLanguage(context.Request, out CultureInfo acceptLanguageCulture))
             {
-                foreach (string token in acceptLanguage.Split(',', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    string candidate = token.Split(';', StringSplitOptions.RemoveEmptyEntries)[0].Trim();
-                    if (TryGetCulture(candidate, out CultureInfo parsedCulture))
-                    {
-                        return NormalizeSupportedCulture(parsedCulture);
-                    }
-                }
+                return acceptLanguageCulture;
             }
 
             return CultureInfo.CurrentUICulture;
         }
 
-        /// <summary>
-        /// Handles the normalize supported culture operation.
-        /// </summary>
-        private static CultureInfo NormalizeSupportedCulture(CultureInfo culture)
-        {
-            if (culture.Name.Equals("it", StringComparison.OrdinalIgnoreCase))
-            {
-                return CultureInfo.GetCultureInfo("it-IT");
-            }
-
-            return culture;
-        }
-
-        /// <summary>
-        /// Attempts to get Culture.
-        /// </summary>
-        private static bool TryGetCulture(string value, out CultureInfo culture)
-        {
-            try
-            {
-                culture = CultureInfo.GetCultureInfo(value);
-                return true;
-            }
-            catch (CultureNotFoundException)
-            {
-                culture = CultureInfo.GetCultureInfo("en-US");
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Attempts to get Culture From Claims.
-        /// </summary>
-        private static bool TryGetCultureFromClaims(ClaimsPrincipal user, out CultureInfo culture)
-        {
-            culture = CultureInfo.GetCultureInfo("en-US");
-            if (user?.Identity?.IsAuthenticated != true)
-            {
-                return false;
-            }
-
-            foreach (Claim claim in user.Claims)
-            {
-                string type = claim.Type ?? string.Empty;
-                if (!type.Contains("lang", StringComparison.OrdinalIgnoreCase) &&
-                    !type.Contains("culture", StringComparison.OrdinalIgnoreCase) &&
-                    !type.Contains("locale", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (TryGetCulture(claim.Value, out CultureInfo parsedCulture))
-                {
-                    culture = parsedCulture;
-                    return true;
-                }
-            }
-
-            return false;
-        }
     }
 }

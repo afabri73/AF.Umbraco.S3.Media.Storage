@@ -23,10 +23,6 @@ namespace AF.Umbraco.S3.Media.Storage.Services
         ILogger<AWSS3StartupConnectivityHostedService> logger) : IHostedService
     {
         /// <summary>
-        /// Gets the log prefix used by this component.
-        /// </summary>
-        private const string LogPrefix = "[AFUS3MS]";
-        /// <summary>
         /// Gets the s 3 client used by this component.
         /// </summary>
         private readonly IAmazonS3 _s3Client = s3Client;
@@ -51,7 +47,7 @@ namespace AF.Umbraco.S3.Media.Storage.Services
 
             if (string.IsNullOrWhiteSpace(bucketName))
             {
-                string message = $"{LogPrefix} Missing required bucket configuration for {AWSS3FileSystemOptions.MediaFileSystemName}.";
+                string message = $"{AWSS3Localization.LogPrefix} Missing required bucket configuration for {AWSS3FileSystemOptions.MediaFileSystemName}.";
                 _logger.LogCritical(message);
                 throw new InvalidOperationException(message);
             }
@@ -64,15 +60,15 @@ namespace AF.Umbraco.S3.Media.Storage.Services
                     new HeadBucketRequest { BucketName = bucketName },
                     cancellationToken).ConfigureAwait(false);
 
-                _logger.LogInformation("{LogPrefix} S3 startup connectivity check passed for bucket {BucketName}.", LogPrefix, bucketName);
+                _logger.LogInformation("{LogPrefix} S3 startup connectivity check passed for bucket {BucketName}.", AWSS3Localization.LogPrefix, bucketName);
             }
             catch (Exception ex) when (!mediaOptions.FailOnStartupCheck && ex is not OperationCanceledException)
             {
-                _logger.LogError(ex, "{LogPrefix} S3 startup connectivity check failed for bucket {BucketName}. Startup continues because FailOnStartupCheck is disabled.", LogPrefix, bucketName);
+                _logger.LogError(ex, "{LogPrefix} S3 startup connectivity check failed for bucket {BucketName}. Startup continues because FailOnStartupCheck is disabled.", AWSS3Localization.LogPrefix, bucketName);
             }
             catch (Exception ex)
             {
-                _logger.LogCritical(ex, "{LogPrefix} S3 startup connectivity check failed for bucket {BucketName}. Application startup is blocked.", LogPrefix, bucketName);
+                _logger.LogCritical(ex, "{LogPrefix} S3 startup connectivity check failed for bucket {BucketName}. Application startup is blocked.", AWSS3Localization.LogPrefix, bucketName);
                 throw;
             }
         }

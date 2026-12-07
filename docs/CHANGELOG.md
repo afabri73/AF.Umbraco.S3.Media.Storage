@@ -38,6 +38,7 @@
 - Fixed `GetRelativePath` for absolute URLs: the scheme and host are now removed before the media root and bucket prefix, so `BucketHostName` URLs resolve to the media-relative path. Protocol stripping no longer depends on whether the bucket name starts with `http`.
 - Fixed the `GetFiles` extension filter being case-sensitive, which skipped files such as `photo.JPG` for `*.jpg`.
 - Fixed `AWSS3ScopedCacheHash` always removing a fixed `media/` segment: it now removes the configured `Umbraco:CMS:Global:UmbracoMediaPath`, so media deletes also clean the ImageSharp cache on sites with a custom media path. On those sites existing transformed images are regenerated once under the new keys; the default `~/media` layout is unchanged.
+- Moved the log prefix, the localized resource lookup, and the request culture helpers into one internal `AWSS3Localization` class instead of copies in the filesystem, image cache, upload middleware, and hosted services. Localized messages now never throw on a template that does not match its arguments.
 
 ## 1.4.2 - 2026-09-08
 

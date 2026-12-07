@@ -15,7 +15,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Resources;
 using System.Threading.Tasks;
 using System.Threading;
 
@@ -30,10 +29,6 @@ namespace AF.Umbraco.S3.Media.Storage.Core
     /// </remarks>
     public class AWSS3FileSystemImageCache : IImageCache
     {
-        /// <summary>
-        /// Standard log prefix used by this package.
-        /// </summary>
-        private const string LogPrefix = "[AFUS3MS]";
         /// <summary>
         /// Default root folder used for cached image objects in S3.
         /// </summary>
@@ -70,12 +65,6 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// Root folder used for cached image objects in S3.
         /// </summary>
         private string _cachePath = DefaultCachePath;
-        /// <summary>
-        /// Resource manager used for localized user-facing messages.
-        /// </summary>
-        private static readonly ResourceManager ResourceManager =
-            new("AF.Umbraco.S3.Media.Storage.Core.AWSS3FileSystem", typeof(AWSS3FileSystemImageCache).Assembly);
-
         /// <summary>
         /// Initializes a new instance of the <see cref="AWSS3FileSystemImageCache" /> class.
         /// </summary>
@@ -182,7 +171,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
 
                 _logger.LogError(ex,
                     "{LogPrefix} S3 cache write failed. Bucket={Bucket}; CacheKey={CacheKey}; ExceptionType={ExceptionType}; InnerExceptionType={InnerExceptionType}; InnerExceptionMessage={InnerExceptionMessage}",
-                    LogPrefix,
+                    AWSS3Localization.LogPrefix,
                     _bucketName,
                     cacheAndKey,
                     ex.GetType().FullName,
@@ -303,11 +292,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// </summary>
         private static string GetLocalizedMessage(string key, params object[] args)
         {
-            var localizedText = ResourceManager.GetString(key, CultureInfo.CurrentUICulture)
-                ?? ResourceManager.GetString(key, CultureInfo.GetCultureInfo("en-US"))
-                ?? "S3 cache operation failed for '{0}'.";
-
-            return string.Format(CultureInfo.CurrentUICulture, localizedText, args);
+            return AWSS3Localization.GetMessage(CultureInfo.CurrentUICulture, key, "S3 cache operation failed for '{0}'.", args);
         }
     }
 }

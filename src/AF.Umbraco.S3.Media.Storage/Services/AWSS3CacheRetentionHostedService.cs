@@ -24,11 +24,6 @@ namespace AF.Umbraco.S3.Media.Storage.Services
     internal sealed class AWSS3CacheRetentionHostedService : BackgroundService
     {
         /// <summary>
-        /// Standard log prefix used by this package.
-        /// </summary>
-        private const string LogPrefix = "[AFUS3MS]";
-
-        /// <summary>
         /// Maximum number of keys accepted by a single S3 batch delete.
         /// </summary>
         private const int DeleteBatchSize = 1000;
@@ -108,7 +103,7 @@ namespace AF.Umbraco.S3.Media.Storage.Services
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
-                        _logger.LogWarning(ex, "{LogPrefix} Unable to apply S3 cache retention cleanup.", LogPrefix);
+                        _logger.LogWarning(ex, "{LogPrefix} Unable to apply S3 cache retention cleanup.", AWSS3Localization.LogPrefix);
                         delay = RetryDelay;
                     }
 
