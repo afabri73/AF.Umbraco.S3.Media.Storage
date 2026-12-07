@@ -25,15 +25,15 @@ namespace AF.Umbraco.S3.Media.Storage.Services
         ILogger<AWSS3StartupConnectivityHostedService> logger) : IHostedService
     {
         /// <summary>
-        /// Gets the s 3 client used by this component.
+        /// S3 client used for the <c>HeadBucket</c> check.
         /// </summary>
         private readonly IAmazonS3 _s3Client = s3Client;
         /// <summary>
-        /// Gets the options used by this component.
+        /// Named filesystem options providing the media bucket.
         /// </summary>
         private readonly IOptionsMonitor<AWSS3FileSystemOptions> _options = options;
         /// <summary>
-        /// Gets the logger used by this component.
+        /// Logger for the check result.
         /// </summary>
         private readonly ILogger<AWSS3StartupConnectivityHostedService> _logger = logger;
 

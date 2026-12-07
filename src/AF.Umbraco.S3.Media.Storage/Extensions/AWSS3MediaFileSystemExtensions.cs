@@ -25,7 +25,7 @@ namespace AF.Umbraco.S3.Media.Storage.Extensions
         /// <returns>
         /// The <see cref="IUmbracoBuilder" />.
         /// </returns>
-        /// <exception cref="System.ArgumentNullException">builder</exception>
+        /// <exception cref="System.ArgumentNullException"><paramref name="builder" /> is <see langword="null" />.</exception>
         public static IUmbracoBuilder AddAWSS3MediaFileSystem(this IUmbracoBuilder builder)
         {
             if (builder == null) throw new ArgumentNullException(nameof(builder));
@@ -68,9 +68,7 @@ namespace AF.Umbraco.S3.Media.Storage.Extensions
         /// <returns>
         /// The <see cref="IUmbracoBuilder" />.
         /// </returns>
-        /// <exception cref="System.ArgumentNullException">builder
-        /// or.
-        /// configure</exception>
+        /// <exception cref="System.ArgumentNullException"><paramref name="builder" /> or <paramref name="configure" /> is <see langword="null" />.</exception>
         public static IUmbracoBuilder AddAWSS3MediaFileSystem(this IUmbracoBuilder builder, Action<AWSS3FileSystemOptions> configure)
         {
             if (builder == null) throw new ArgumentNullException(nameof(builder));
@@ -93,9 +91,7 @@ namespace AF.Umbraco.S3.Media.Storage.Extensions
         /// <returns>
         /// The <see cref="IUmbracoBuilder" />.
         /// </returns>
-        /// <exception cref="System.ArgumentNullException">builder
-        /// or.
-        /// configure</exception>
+        /// <exception cref="System.ArgumentNullException"><paramref name="builder" /> or <paramref name="configure" /> is <see langword="null" />.</exception>
         public static IUmbracoBuilder AddAWSS3MediaFileSystem(this IUmbracoBuilder builder, Action<AWSS3FileSystemOptions, IServiceProvider> configure)
         {
             if (builder == null) throw new ArgumentNullException(nameof(builder));
@@ -117,7 +113,7 @@ namespace AF.Umbraco.S3.Media.Storage.Extensions
         /// <returns>
         /// The <see cref="IUmbracoApplicationBuilderContext" />.
         /// </returns>
-        /// <exception cref="System.ArgumentNullException">builder</exception>
+        /// <exception cref="System.ArgumentNullException"><paramref name="builder" /> is <see langword="null" />.</exception>
         public static IUmbracoApplicationBuilderContext UseAWSS3MediaFileSystem(this IUmbracoApplicationBuilderContext builder)
         {
             if (builder == null) throw new ArgumentNullException(nameof(builder));
@@ -134,7 +130,7 @@ namespace AF.Umbraco.S3.Media.Storage.Extensions
         /// <returns>
         /// The <see cref="IApplicationBuilder" />.
         /// </returns>
-        /// <exception cref="System.ArgumentNullException">app</exception>
+        /// <exception cref="System.ArgumentNullException"><paramref name="app" /> is <see langword="null" />.</exception>
         public static IApplicationBuilder UseAWSS3MediaFileSystem(this IApplicationBuilder app)
         {
             if (app == null) throw new ArgumentNullException(nameof(app));

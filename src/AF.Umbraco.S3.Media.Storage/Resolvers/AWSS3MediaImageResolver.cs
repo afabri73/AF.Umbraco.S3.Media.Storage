@@ -44,7 +44,7 @@ namespace AF.Umbraco.S3.Media.Storage.Resolvers
         /// <returns>A task containing the readable media stream.</returns>
         /// <remarks>
         /// The package filesystem downloads asynchronously; other <see cref="IAWSS3FileSystem" /> implementations fall
-        /// back to the synchronous <see cref="Umbraco.Cms.Core.IO.IFileSystem.OpenFile(string)" />.
+        /// back to the synchronous <c>IFileSystem.OpenFile</c>.
         /// </remarks>
         public Task<Stream> OpenReadAsync() => _fileSystem is AWSS3FileSystem fileSystem
             ? fileSystem.OpenFileAsync(_path, CancellationToken.None)

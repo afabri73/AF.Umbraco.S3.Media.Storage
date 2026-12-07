@@ -2,7 +2,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);1591;1573;1574</NoWarn>
     <Title>AF Umbraco S3 Media Storage</Title>
     <Authors>Adriano Fabri</Authors>
     <!-- Single source of the package and assembly version. -->

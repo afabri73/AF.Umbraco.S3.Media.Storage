@@ -23,7 +23,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
     public class AWSS3UploadValidationExceptionMiddleware(ILogger<AWSS3UploadValidationExceptionMiddleware> logger) : IMiddleware
     {
         /// <summary>
-        /// Gets the logger used by this component.
+        /// Logger for rejected uploads and storage failures.
         /// </summary>
         private readonly ILogger<AWSS3UploadValidationExceptionMiddleware> _logger = logger;
         /// <summary>
@@ -150,7 +150,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         }
 
         /// <summary>
-        /// Handles the write validation problem async operation.
+        /// Writes a localized <c>400</c> problem details response for an invalid upload.
         /// </summary>
         private static async Task WriteValidationProblemAsync(HttpContext context, CultureInfo culture, string message)
         {
@@ -172,7 +172,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         }
 
         /// <summary>
-        /// Handles the write storage problem async operation.
+        /// Writes a localized <c>503</c> problem details response for a storage failure.
         /// </summary>
         private static async Task WriteStorageProblemAsync(HttpContext context, CultureInfo culture, string message)
         {
@@ -225,7 +225,8 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         }
 
         /// <summary>
-        /// Resolves request Culture.
+        /// Resolves the culture of the problem details from the request culture feature, UI culture headers, user claims,
+        /// then <c>Accept-Language</c>; <c>en-US</c> when none is valid.
         /// </summary>
         private static CultureInfo ResolveRequestCulture(HttpContext context)
         {
@@ -254,7 +255,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         }
 
         /// <summary>
-        /// Logs invalid Upload Details.
+        /// Logs a rejected upload with request, user, and exception context.
         /// </summary>
         private void LogInvalidUploadDetails(HttpContext context, InvalidOperationException exception)
         {
@@ -280,7 +281,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         }
 
         /// <summary>
-        /// Logs storage Alert Details.
+        /// Logs a storage failure with request, user, and root exception context.
         /// </summary>
         private void LogStorageAlertDetails(HttpContext context, AWSS3UserAlertException exception)
         {

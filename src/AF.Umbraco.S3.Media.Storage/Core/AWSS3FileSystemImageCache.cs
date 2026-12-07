@@ -66,9 +66,13 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// </summary>
         private string _cachePath = DefaultCachePath;
         /// <summary>
-        /// Initializes a new instance of the <see cref="AWSS3FileSystemImageCache" /> class.
+        /// Initializes a new instance of the <see cref="AWSS3FileSystemImageCache" /> class for the media filesystem.
         /// </summary>
-        /// <param name="options">The options.</param>
+        /// <param name="options">The named filesystem options; the cache follows their changes.</param>
+        /// <param name="configuration">Application configuration, read for the shared <c>AWS</c> settings.</param>
+        /// <param name="s3Client">The package S3 client, reused by the cache when it is an <see cref="Amazon.S3.AmazonS3Client" />.</param>
+        /// <param name="serviceProvider">The service provider passed to the underlying ImageSharp AWS cache.</param>
+        /// <param name="logger">The logger for cache failures.</param>
         public AWSS3FileSystemImageCache(
             IOptionsMonitor<AWSS3FileSystemOptions> options,
             IConfiguration configuration,
@@ -80,13 +84,18 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Creates a new instance of <see cref="AWSS3FileSystemImageCache" />.
+        /// Initializes a new instance of the <see cref="AWSS3FileSystemImageCache" /> class for a named filesystem.
         /// </summary>
-        /// <param name="name">The name.</param>
-        /// <param name="options">The options.</param>
-        /// <exception cref="System.ArgumentNullException">options
-        /// or.
-        /// name</exception>
+        /// <param name="name">The name of the filesystem options to use.</param>
+        /// <param name="options">The named filesystem options; the cache follows their changes.</param>
+        /// <param name="configuration">Application configuration, read for the shared <c>AWS</c> settings.</param>
+        /// <param name="s3Client">The package S3 client, reused by the cache when it is an <see cref="Amazon.S3.AmazonS3Client" />.</param>
+        /// <param name="serviceProvider">The service provider passed to the underlying ImageSharp AWS cache.</param>
+        /// <param name="logger">The logger for cache failures.</param>
+        /// <exception cref="System.ArgumentNullException">
+        /// <paramref name="name" />, <paramref name="options" />, <paramref name="configuration" />,
+        /// <paramref name="serviceProvider" />, or <paramref name="logger" /> is <see langword="null" />.
+        /// </exception>
         protected AWSS3FileSystemImageCache(
             string name,
             IOptionsMonitor<AWSS3FileSystemOptions> options,
@@ -119,7 +128,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Retrieves an existing cache entry for the provided key.
         /// </summary>
-        /// <param name="key">The key.</param>
+        /// <param name="key">The ImageSharp cache key, stored under the configured cache prefix.</param>
         /// <returns>A task containing the cache resolver for the key.</returns>
         public async Task<IImageCacheResolver> GetAsync(string key)
         {
@@ -131,9 +140,9 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Stores a cache entry in S3.
         /// </summary>
-        /// <param name="key">The key.</param>
-        /// <param name="stream">The stream.</param>
-        /// <param name="metadata">The metadata.</param>
+        /// <param name="key">The ImageSharp cache key, stored under the configured cache prefix.</param>
+        /// <param name="stream">The transformed image content.</param>
+        /// <param name="metadata">The ImageSharp metadata stored with the object.</param>
         /// <returns>A task that represents the asynchronous operation.</returns>
         public Task SetAsync(string key, Stream stream, ImageCacheMetadata metadata)
         {
