@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.StaticFiles;
+#nullable enable
+
+using Microsoft.AspNetCore.StaticFiles;
 
 namespace AF.Umbraco.S3.Media.Storage.Resolvers
 {
@@ -15,7 +17,7 @@ namespace AF.Umbraco.S3.Media.Storage.Resolvers
         /// <returns>The result of the operation.</returns>
         public string Resolve(string filename)
         {
-            new FileExtensionContentTypeProvider().TryGetContentType(filename, out string contentType);
+            new FileExtensionContentTypeProvider().TryGetContentType(filename, out string? contentType);
             return contentType ?? "application/octet-stream";
         }
     }

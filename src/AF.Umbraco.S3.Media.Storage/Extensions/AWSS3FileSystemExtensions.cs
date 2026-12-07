@@ -1,4 +1,6 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+#nullable enable
+
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using System;
 

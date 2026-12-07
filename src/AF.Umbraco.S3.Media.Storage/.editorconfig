@@ -1,0 +1,14 @@
+# Code analysis rules enabled for the package, one group at a time.
+# Each rule listed here has no remaining violation; add rules only after fixing their findings.
+# Warnings are not treated as errors until the baseline is clean.
+
+[*.cs]
+# String comparison correctness.
+dotnet_diagnostic.CA1309.severity = warning
+dotnet_diagnostic.CA1310.severity = warning
+dotnet_diagnostic.CA1847.severity = warning
+dotnet_diagnostic.CA1866.severity = warning
+dotnet_diagnostic.CA2249.severity = warning
+
+# Logging templates must be constant.
+dotnet_diagnostic.CA2254.severity = warning

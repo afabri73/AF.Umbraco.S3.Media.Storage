@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Builder;
+#nullable enable
+
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;

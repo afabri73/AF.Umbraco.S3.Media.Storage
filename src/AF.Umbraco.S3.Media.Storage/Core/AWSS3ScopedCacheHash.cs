@@ -1,3 +1,5 @@
+#nullable enable
+
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp.Web.Caching;
 using Umbraco.Cms.Core.Configuration.Models;
@@ -35,7 +37,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         {
         }
 
-        private AWSS3ScopedCacheHash(string mediaPath)
+        private AWSS3ScopedCacheHash(string? mediaPath)
         {
             string segment = (mediaPath ?? string.Empty).Trim().TrimStart('~').Trim('/').Replace("\\", "/", StringComparison.Ordinal).ToLowerInvariant();
             _mediaSegmentPrefix = (string.IsNullOrEmpty(segment) ? DefaultMediaSegment : segment) + "/";

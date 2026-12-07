@@ -1,4 +1,6 @@
-﻿using Amazon.Extensions.NETCore.Setup;
+#nullable enable
+
+using Amazon.Extensions.NETCore.Setup;
 using Amazon.Runtime;
 using AF.Umbraco.S3.Media.Storage.Extensions;
 using AF.Umbraco.S3.Media.Storage.Middlewares;
@@ -31,9 +33,9 @@ namespace AF.Umbraco.S3.Media.Storage.Composers
             builder.AddAWSS3MediaFileSystem();
 
             AWSOptions awsOptions = builder.Config.GetAWSOptions();
-            string accessKey = Environment.GetEnvironmentVariable("AWS_ACCESS_KEY_ID");
-            string secretKey = Environment.GetEnvironmentVariable("AWS_SECRET_ACCESS_KEY");
-            string sessionToken = Environment.GetEnvironmentVariable("AWS_SESSION_TOKEN");
+            string? accessKey = Environment.GetEnvironmentVariable("AWS_ACCESS_KEY_ID");
+            string? secretKey = Environment.GetEnvironmentVariable("AWS_SECRET_ACCESS_KEY");
+            string? sessionToken = Environment.GetEnvironmentVariable("AWS_SESSION_TOKEN");
 
             if (!string.IsNullOrWhiteSpace(accessKey) && !string.IsNullOrWhiteSpace(secretKey))
             {

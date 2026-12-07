@@ -39,6 +39,8 @@
 - Fixed the `GetFiles` extension filter being case-sensitive, which skipped files such as `photo.JPG` for `*.jpg`.
 - Fixed `AWSS3ScopedCacheHash` always removing a fixed `media/` segment: it now removes the configured `Umbraco:CMS:Global:UmbracoMediaPath`, so media deletes also clean the ImageSharp cache on sites with a custom media path. On those sites existing transformed images are regenerated once under the new keys; the default `~/media` layout is unchanged.
 - Moved the log prefix, the localized resource lookup, and the request culture helpers into one internal `AWSS3Localization` class instead of copies in the filesystem, image cache, upload middleware, and hosted services. Localized messages now never throw on a template that does not match its arguments.
+- Enabled nullable reference types in every package file except `AWSS3FileSystem`, `AWSS3FileSystemImageCache`, `AWSS3FileSystemMiddleware`, and `AWSS3FileSystemImageProvider`, which follow in later steps. `CannedACL` and `ServerSideEncryptionMethod` are now annotated as nullable, matching their unset default.
+- Enabled the string-comparison (`CA1309`, `CA1310`, `CA1847`, `CA1866`, `CA2249`) and constant logging template (`CA2254`) analyzers as warnings and fixed their findings. Media root and bucket prefix matching now use ordinal, case-insensitive comparison instead of the invariant culture.
 
 ## 1.4.2 - 2026-09-08
 
