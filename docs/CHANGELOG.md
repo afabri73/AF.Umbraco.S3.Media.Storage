@@ -43,6 +43,7 @@
 - Enabled the string-comparison (`CA1309`, `CA1310`, `CA1847`, `CA1866`, `CA2249`) and constant logging template (`CA2254`) analyzers as warnings and fixed their findings. Media root and bucket prefix matching now use ordinal, case-insensitive comparison instead of the invariant culture.
 - Added Source Link repository information, embedded untracked sources, and a `.snupkg` symbol package, with deterministic `ContinuousIntegrationBuild` on GitHub Actions. The release workflow uploads the symbol package with the `.nupkg`.
 - Made `<Version>` the single source of the package version (removed the duplicate `PackageVersion`) and stopped creating a package on every local build (`GeneratePackageOnBuild`); use `dotnet pack` instead.
+- Pinned every GitHub Action to a commit SHA and added Dependabot for GitHub Actions and NuGet, configured to keep the package's Umbraco range, the ImageSharp 3.x line, and each compatibility host's Umbraco major.
 
 ## 1.4.2 - 2026-09-08
 
