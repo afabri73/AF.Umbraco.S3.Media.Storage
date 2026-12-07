@@ -44,7 +44,7 @@
     <PackageReference Include="AWSSDK.S3" Version="4.0.104.12" />
     <PackageReference Include="SixLabors.ImageSharp.Web.Providers.AWS" Version="3.2.0" />
     <PackageReference Include="Umbraco.Cms.Imaging.ImageSharp" Version="[15.0.0,19.0.0)" />
-    <PackageReference Include="Umbraco.Cms.Web.Common" Version="[15.0.0,19.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Common" Version="[15.4.4, 19.0.0)" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Update="Resources/AWSS3FileSystem.resx" ManifestResourceName="AF.Umbraco.S3.Media.Storage.Core.AWSS3FileSystem" />
