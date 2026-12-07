@@ -130,7 +130,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
 
             _logger = logger;
             _contentTypeProvider = contentTypeProvider ?? throw new ArgumentNullException(nameof(contentTypeProvider));
-            _bucketName = options.BucketName ?? throw new ArgumentNullException(nameof(contentTypeProvider));
+            _bucketName = options.BucketName ?? throw new ArgumentNullException(nameof(options), "AWSS3FileSystemOptions.BucketName is required.");
 
             _rootUrl = EnsureUrlSeparatorChar(hostingEnvironment.ToAbsolute(options.VirtualPath)).TrimEnd('/');
 
@@ -480,7 +480,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             return [.. response
                 .SelectMany(p => p.S3Objects ?? Enumerable.Empty<S3Object>())
                 .Select(p => RemovePrefix(p.Key))
-                .Where(p => !string.IsNullOrEmpty(p) && p.EndsWith(ext))];
+                .Where(p => !string.IsNullOrEmpty(p) && p.EndsWith(ext, StringComparison.OrdinalIgnoreCase))];
         }
 
         /// <summary>
@@ -706,23 +706,21 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             if (string.IsNullOrEmpty(fullPathOrUrl))
                 return string.Empty;
 
-            // Strip the protocol when the configured bucket name is not itself a URL.
-            if (!_bucketName.StartsWith("http"))
-            {
-                if (fullPathOrUrl.StartsWith("https://"))
-                {
-                    fullPathOrUrl = fullPathOrUrl["https://".Length..];
-                }
-                if (fullPathOrUrl.StartsWith("http://"))
-                {
-                    fullPathOrUrl = fullPathOrUrl["http://".Length..];
-                }
-            }
+            // Reduce absolute URLs, such as those built with BucketHostName, to their path.
+            string path = StripSchemeAndHost(fullPathOrUrl);
+            bool wasAbsoluteUrl = !ReferenceEquals(path, fullPathOrUrl);
+            fullPathOrUrl = path;
 
             // Strip the virtual media path.
             if (fullPathOrUrl.StartsWith(_rootPath, StringComparison.InvariantCultureIgnoreCase))
             {
                 fullPathOrUrl = fullPathOrUrl[_rootPath.Length..];
+                fullPathOrUrl = fullPathOrUrl.TrimStart(Delimiter.ToCharArray());
+            }
+
+            // A URL path that is not under the media root starts from the bucket root, such as a BucketHostName URL.
+            if (wasAbsoluteUrl)
+            {
                 fullPathOrUrl = fullPathOrUrl.TrimStart(Delimiter.ToCharArray());
             }
 
@@ -734,6 +732,31 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             }
 
             return fullPathOrUrl;
+        }
+
+        /// <summary>
+        /// Removes the scheme and host from an absolute HTTP or HTTPS URL, keeping the path exactly as written.
+        /// </summary>
+        /// <param name="value">A path or an absolute URL.</param>
+        /// <returns>The path part of an absolute URL, or <paramref name="value" /> unchanged.</returns>
+        internal static string StripSchemeAndHost(string value)
+        {
+            int schemeLength;
+            if (value.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                schemeLength = "https://".Length;
+            }
+            else if (value.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            {
+                schemeLength = "http://".Length;
+            }
+            else
+            {
+                return value;
+            }
+
+            int pathStart = value.IndexOf('/', schemeLength);
+            return pathStart < 0 ? "/" : value[pathStart..];
         }
 
         /// <summary>

@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp.Web.Caching;
+using Umbraco.Cms.Core.Configuration.Models;
 using System;
 using System.IO;
 using System.Security.Cryptography;
@@ -12,6 +14,33 @@ namespace AF.Umbraco.S3.Media.Storage.Core
     /// </summary>
     public class AWSS3ScopedCacheHash : ICacheHash
     {
+        private const string DefaultMediaSegment = "media";
+
+        private readonly string _mediaSegmentPrefix;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="AWSS3ScopedCacheHash"/> class for the default <c>~/media</c> path.
+        /// </summary>
+        public AWSS3ScopedCacheHash()
+            : this(DefaultMediaSegment)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="AWSS3ScopedCacheHash"/> class for the configured Umbraco media path.
+        /// </summary>
+        /// <param name="globalSettings">Umbraco global settings providing <c>UmbracoMediaPath</c>.</param>
+        public AWSS3ScopedCacheHash(IOptions<GlobalSettings> globalSettings)
+            : this(globalSettings?.Value?.UmbracoMediaPath)
+        {
+        }
+
+        private AWSS3ScopedCacheHash(string mediaPath)
+        {
+            string segment = (mediaPath ?? string.Empty).Trim().TrimStart('~').Trim('/').Replace("\\", "/", StringComparison.Ordinal).ToLowerInvariant();
+            _mediaSegmentPrefix = (string.IsNullOrEmpty(segment) ? DefaultMediaSegment : segment) + "/";
+        }
+
         /// <summary>
         /// Creates a scoped hash path for the provided value.
         /// </summary>
@@ -33,10 +62,10 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             }
 
             pathPart = pathPart.Trim().TrimStart('/').Replace("\\", "/", StringComparison.Ordinal).ToLowerInvariant();
-            // Keep cache structure scoped by media folders but without the leading "media/" segment.
-            if (pathPart.StartsWith("media/", StringComparison.Ordinal))
+            // Keep cache structure scoped by media folders but without the leading media path segment.
+            if (pathPart.StartsWith(_mediaSegmentPrefix, StringComparison.Ordinal))
             {
-                pathPart = pathPart["media/".Length..];
+                pathPart = pathPart[_mediaSegmentPrefix.Length..];
             }
             if (string.IsNullOrWhiteSpace(pathPart))
             {
