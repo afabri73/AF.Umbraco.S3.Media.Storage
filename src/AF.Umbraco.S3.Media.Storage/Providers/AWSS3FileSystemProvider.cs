@@ -1,5 +1,3 @@
-#nullable enable
-
 using Amazon.S3;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.StaticFiles;

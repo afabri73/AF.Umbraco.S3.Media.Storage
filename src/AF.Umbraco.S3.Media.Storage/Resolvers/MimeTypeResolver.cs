@@ -1,5 +1,3 @@
-#nullable enable
-
 using Microsoft.AspNetCore.StaticFiles;
 
 namespace AF.Umbraco.S3.Media.Storage.Resolvers

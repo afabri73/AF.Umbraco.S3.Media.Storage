@@ -48,7 +48,7 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         /// <summary>
         /// A match function used by the resolver to identify itself as the correct resolver to use.
         /// </summary>
-        private Func<HttpContext, bool> _match;
+        private Func<HttpContext, bool>? _match;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="AWSS3FileSystemImageProvider" /> class.
@@ -111,7 +111,7 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         /// <param name="context">The current HTTP context.</param>
         /// <returns>A resolver for an existing object, or <see langword="null" /> when S3 returns HTTP 404.</returns>
         /// <remarks>Authorization failures are propagated so IAM configuration errors remain observable.</remarks>
-        public Task<IImageResolver> GetAsync(HttpContext context)
+        public Task<IImageResolver?> GetAsync(HttpContext context)
         {
             if (context == null) throw new ArgumentNullException(nameof(context));
 
@@ -121,7 +121,7 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         /// <summary>
         /// Performs the S3 metadata lookup and creates a resolver that reuses the response.
         /// </summary>
-        private async Task<IImageResolver> GetResolverAsync(HttpContext context)
+        private async Task<IImageResolver?> GetResolverAsync(HttpContext context)
         {
             IAWSS3FileSystem fileSystem = _fileSystemProvider.GetFileSystem(_name);
             string path = context.Request.Path.Value ?? string.Empty;
@@ -145,7 +145,7 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
             catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
                 // Objects stored by versions up to 1.4.2 may use the URL-decoded key.
-                string legacyKey = (fileSystem as AWSS3FileSystem)?.ResolveLegacyBucketPath(path);
+                string? legacyKey = (fileSystem as AWSS3FileSystem)?.ResolveLegacyBucketPath(path);
                 if (legacyKey == null)
                 {
                     return null;
@@ -196,7 +196,7 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         /// <summary>
         /// Applies updated options when configuration changes are detected.
         /// </summary>
-        private void OptionsOnChange(AWSS3FileSystemOptions options, string name, IHostingEnvironment hostingEnvironment)
+        private void OptionsOnChange(AWSS3FileSystemOptions options, string? name, IHostingEnvironment hostingEnvironment)
         {
             if (!string.Equals(name, _name, StringComparison.Ordinal)) return;
 

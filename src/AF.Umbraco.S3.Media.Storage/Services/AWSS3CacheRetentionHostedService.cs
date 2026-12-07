@@ -1,5 +1,3 @@
-#nullable enable
-
 using AF.Umbraco.S3.Media.Storage.Core;
 using Amazon.S3;
 using Amazon.S3.Model;

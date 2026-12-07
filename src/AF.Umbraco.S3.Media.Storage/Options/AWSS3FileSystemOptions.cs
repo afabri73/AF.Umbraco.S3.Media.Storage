@@ -1,5 +1,3 @@
-#nullable enable
-
 using Amazon.S3;
 using System;
 using System.ComponentModel.DataAnnotations;

@@ -1,5 +1,3 @@
-#nullable enable
-
 using Amazon.S3.Model;
 using Amazon.S3;
 using Microsoft.Extensions.Hosting;
