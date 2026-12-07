@@ -9,8 +9,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Security.Claims;
-using System.Resources;
 using System.Threading.Tasks;
 
 namespace AF.Umbraco.S3.Media.Storage.Middlewares
@@ -23,19 +21,9 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
     public class AWSS3UploadValidationExceptionMiddleware(ILogger<AWSS3UploadValidationExceptionMiddleware> logger) : IMiddleware
     {
         /// <summary>
-        /// Gets the log prefix used by this component.
-        /// </summary>
-        private const string LogPrefix = "[AFUS3MS]";
-        /// <summary>
         /// Gets the logger used by this component.
         /// </summary>
         private readonly ILogger<AWSS3UploadValidationExceptionMiddleware> _logger = logger;
-        /// <summary>
-        /// Gets the resource manager used by this component.
-        /// </summary>
-        private static readonly ResourceManager ResourceManager =
-            new("AF.Umbraco.S3.Media.Storage.Core.AWSS3FileSystem", typeof(AWSS3UploadValidationExceptionMiddleware).Assembly);
-
         /// <summary>
         /// Management API path prefix handled by this middleware.
         /// </summary>
@@ -209,11 +197,11 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// <returns>The formatted message.</returns>
         private static string GetLocalizedMessage(CultureInfo culture, string key, params object[] args)
         {
-            var localizedText = ResourceManager.GetString(key, culture)
-                ?? ResourceManager.GetString(key, CultureInfo.GetCultureInfo("en-US"))
-                ?? "The selected file '{0}' cannot be saved because the image data is not valid. You may still see a preview before save because preview is generated locally by your browser.";
-
-            return string.Format(culture, localizedText, args);
+            return AWSS3Localization.GetMessage(
+                culture,
+                key,
+                "The selected file '{0}' cannot be saved because the image data is not valid. You may still see a preview before save because preview is generated locally by your browser.",
+                args);
         }
 
         /// <summary>
@@ -242,99 +230,25 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
             var requestCultureFeature = context.Features.Get<IRequestCultureFeature>();
             if (requestCultureFeature?.RequestCulture?.UICulture is CultureInfo featureCulture)
             {
-                return NormalizeSupportedCulture(featureCulture);
+                return AWSS3Localization.NormalizeSupportedCulture(featureCulture);
             }
 
-            string[] headerCandidates = ["X-UI-Culture", "X-Ui-Culture", "X-UICulture", "X-Umbraco-Culture", "X-UMB-Culture"];
-            foreach (string headerName in headerCandidates)
+            if (AWSS3Localization.TryGetCultureFromHeaders(context.Request, out CultureInfo headerCulture))
             {
-                string headerValue = context.Request.Headers[headerName].ToString();
-                if (!string.IsNullOrWhiteSpace(headerValue) && TryGetCulture(headerValue, out CultureInfo headerCulture))
-                {
-                    return NormalizeSupportedCulture(headerCulture);
-                }
+                return headerCulture;
             }
 
-            if (TryGetCultureFromClaims(context.User, out CultureInfo claimCulture))
+            if (AWSS3Localization.TryGetCultureFromClaims(context.User, out CultureInfo claimCulture))
             {
-                return NormalizeSupportedCulture(claimCulture);
+                return claimCulture;
             }
 
-            string acceptLanguage = context.Request.Headers.AcceptLanguage.ToString();
-            if (!string.IsNullOrWhiteSpace(acceptLanguage))
+            if (AWSS3Localization.TryGetCultureFromAcceptLanguage(context.Request, out CultureInfo acceptLanguageCulture))
             {
-                foreach (string token in acceptLanguage.Split(',', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    string candidate = token.Split(';', StringSplitOptions.RemoveEmptyEntries)[0].Trim();
-                    if (TryGetCulture(candidate, out CultureInfo parsedCulture))
-                    {
-                        return NormalizeSupportedCulture(parsedCulture);
-                    }
-                }
+                return acceptLanguageCulture;
             }
 
-            return CultureInfo.GetCultureInfo("en-US");
-        }
-
-        /// <summary>
-        /// Handles the normalize supported culture operation.
-        /// </summary>
-        private static CultureInfo NormalizeSupportedCulture(CultureInfo culture)
-        {
-            if (culture.Name.Equals("it", StringComparison.OrdinalIgnoreCase))
-            {
-                return CultureInfo.GetCultureInfo("it-IT");
-            }
-
-            return culture;
-        }
-
-        /// <summary>
-        /// Attempts to get Culture.
-        /// </summary>
-        private static bool TryGetCulture(string value, out CultureInfo culture)
-        {
-            try
-            {
-                culture = CultureInfo.GetCultureInfo(value);
-                return true;
-            }
-            catch (CultureNotFoundException)
-            {
-                culture = CultureInfo.GetCultureInfo("en-US");
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Attempts to get Culture From Claims.
-        /// </summary>
-        private static bool TryGetCultureFromClaims(ClaimsPrincipal user, out CultureInfo culture)
-        {
-            culture = CultureInfo.GetCultureInfo("en-US");
-            if (user?.Identity?.IsAuthenticated != true)
-            {
-                return false;
-            }
-
-            foreach (Claim claim in user.Claims)
-            {
-                string type = claim.Type ?? string.Empty;
-                if (!type.Contains("lang", StringComparison.OrdinalIgnoreCase) &&
-                    !type.Contains("culture", StringComparison.OrdinalIgnoreCase) &&
-                    !type.Contains("locale", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (TryGetCulture(claim.Value, out CultureInfo parsedCulture))
-                {
-                    culture = parsedCulture;
-                    return true;
-                }
-            }
-
-            return false;
+            return AWSS3Localization.FallbackCulture;
         }
 
         /// <summary>
@@ -350,7 +264,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
 
             _logger.LogWarning(exception,
                 "{LogPrefix} Invalid media upload rejected. TraceId={TraceId}; Method={Method}; Path={Path}; Query={Query}; ContentType={ContentType}; User={User}; UserAgent={UserAgent}; ExceptionType={ExceptionType}; InnerExceptionType={InnerExceptionType}; InnerExceptionMessage={InnerExceptionMessage}",
-                LogPrefix,
+                AWSS3Localization.LogPrefix,
                 context.TraceIdentifier,
                 request.Method,
                 request.Path.Value,
@@ -377,7 +291,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
 
             _logger.LogError(exception.InnerException ?? exception,
                 "{LogPrefix} Media storage operation failed. TraceId={TraceId}; Method={Method}; Path={Path}; Query={Query}; ContentType={ContentType}; User={User}; UserAgent={UserAgent}; RootExceptionType={RootExceptionType}; RootExceptionMessage={RootExceptionMessage}; UserAlertMessage={UserAlertMessage}",
-                LogPrefix,
+                AWSS3Localization.LogPrefix,
                 context.TraceIdentifier,
                 request.Method,
                 request.Path.Value,
