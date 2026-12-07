@@ -1,5 +1,3 @@
-#nullable enable
-
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp.Web.Caching;
 using Umbraco.Cms.Core.Configuration.Models;

@@ -40,7 +40,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Underlying ImageSharp S3 cache implementation.
         /// </summary>
-        private AWSS3StorageCache _baseCache = null;
+        private AWSS3StorageCache _baseCache;
         /// <summary>
         /// Application configuration used to resolve AWS settings.
         /// </summary>
@@ -130,7 +130,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// </summary>
         /// <param name="key">The ImageSharp cache key, stored under the configured cache prefix.</param>
         /// <returns>A task containing the cache resolver for the key.</returns>
-        public async Task<IImageCacheResolver> GetAsync(string key)
+        public async Task<IImageCacheResolver?> GetAsync(string key)
         {
             string cacheAndKey = BuildCacheKey(key);
 
@@ -153,7 +153,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Rebuilds cache configuration when named filesystem options change.
         /// </summary>
-        private void OptionsOnChange(AWSS3FileSystemOptions options, string name)
+        private void OptionsOnChange(AWSS3FileSystemOptions options, string? name)
         {
             if (name != _name) return;
 
@@ -194,10 +194,10 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Resolves the AWS region used by the cache client.
         /// </summary>
-        private string GetRegionName(AWSS3FileSystemOptions options)
+        private string? GetRegionName(AWSS3FileSystemOptions options)
         {
             // Prefer the filesystem region, then the shared AWS options, and finally the client configuration.
-            string region = options.Region;
+            string? region = options.Region;
             if (string.IsNullOrEmpty(region))
             {
                 AWSOptions awsOptions = _configuration.GetAWSOptions();
@@ -238,15 +238,15 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             }
 
             // Respect custom S3-compatible endpoints (for example, MinIO) for the thumbnail cache.
-            string endpoint = _configuration["AWS:ServiceURL"] ?? _configuration["AWS:ServiceUrl"];
+            string? endpoint = _configuration["AWS:ServiceURL"] ?? _configuration["AWS:ServiceUrl"];
             if (!string.IsNullOrWhiteSpace(endpoint))
             {
                 cacheOptions.Endpoint = endpoint;
             }
 
             // Prefer explicit environment credentials when running locally/in containers.
-            string envAccessKey = Environment.GetEnvironmentVariable("AWS_ACCESS_KEY_ID");
-            string envSecretKey = Environment.GetEnvironmentVariable("AWS_SECRET_ACCESS_KEY");
+            string? envAccessKey = Environment.GetEnvironmentVariable("AWS_ACCESS_KEY_ID");
+            string? envSecretKey = Environment.GetEnvironmentVariable("AWS_SECRET_ACCESS_KEY");
             if (!string.IsNullOrWhiteSpace(envAccessKey) && !string.IsNullOrWhiteSpace(envSecretKey))
             {
                 cacheOptions.AccessKey = envAccessKey;

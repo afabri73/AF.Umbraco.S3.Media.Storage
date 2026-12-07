@@ -1,5 +1,3 @@
-#nullable enable
-
 using AF.Umbraco.S3.Media.Storage.Core;
 using SixLabors.ImageSharp.Web.Resolvers;
 using SixLabors.ImageSharp.Web;

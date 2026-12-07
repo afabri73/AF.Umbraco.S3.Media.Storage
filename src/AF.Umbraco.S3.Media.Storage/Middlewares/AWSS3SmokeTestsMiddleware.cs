@@ -1,5 +1,3 @@
-#nullable enable
-
 using AF.Umbraco.S3.Media.Storage.Interfaces;
 using AF.Umbraco.S3.Media.Storage.Options;
 using Microsoft.AspNetCore.Hosting;

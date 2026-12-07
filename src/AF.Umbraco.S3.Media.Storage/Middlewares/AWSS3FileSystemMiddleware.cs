@@ -1,4 +1,4 @@
-﻿using Amazon.S3;
+using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Headers;
@@ -62,7 +62,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// Filters request commands using the processors registered with ImageSharp.
         /// Legacy constructors resolve the service from the request service provider.
         /// </summary>
-        private readonly RequestAuthorizationUtilities _requestAuthorizationUtilities;
+        private readonly RequestAuthorizationUtilities? _requestAuthorizationUtilities;
 
         /// <summary>
         /// Initializes the middleware through the legacy public signature.
@@ -183,7 +183,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
             }
 
             CommandCollection commands = _requestParser.ParseRequestCommands(context);
-            RequestAuthorizationUtilities requestAuthorizationUtilities = _requestAuthorizationUtilities
+            RequestAuthorizationUtilities? requestAuthorizationUtilities = _requestAuthorizationUtilities
                 ?? context.RequestServices?.GetService<RequestAuthorizationUtilities>();
             requestAuthorizationUtilities?.StripUnknownCommands(commands);
             if (commands.Count > 0)
@@ -195,7 +195,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
                 return;
             }
 
-            string containerPath = $"{_containerRootPath.TrimEnd('/')}/{(request.Path.Value[_rootPath.Length..]).TrimStart('/')}";
+            string containerPath = $"{_containerRootPath.TrimEnd('/')}/{(request.Path.Value![_rootPath.Length..]).TrimStart('/')}";
             CancellationToken cancellationToken = context.RequestAborted;
 
             GetObjectMetadataResponse objectProperties;
@@ -223,7 +223,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
 
             long contentLength = objectProperties.ContentLength;
             DateTimeOffset? lastModified = TruncateToSeconds(objectProperties.LastModified);
-            EntityTagHeaderValue entityTag = ParseEntityTag(objectProperties.ETag);
+            EntityTagHeaderValue? entityTag = ParseEntityTag(objectProperties.ETag);
 
             var responseHeaders = response.GetTypedHeaders();
             responseHeaders.CacheControl =
@@ -247,7 +247,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
             }
 
             string contentType = objectProperties.Headers.ContentType;
-            RangeHeaderValue rangeHeader = isHead ? null : requestHeaders.Range;
+            RangeHeaderValue? rangeHeader = isHead ? null : requestHeaders.Range;
 
             if (rangeHeader != null
                 && string.Equals(rangeHeader.Unit.ToString(), "bytes", StringComparison.OrdinalIgnoreCase)
@@ -342,7 +342,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// <see cref="StatusCodes.Status412PreconditionFailed" />, <see cref="StatusCodes.Status304NotModified" />,
         /// or <see langword="null" /> when the request must be served.
         /// </returns>
-        internal static int? EvaluatePreconditions(RequestHeaders requestHeaders, EntityTagHeaderValue entityTag, DateTimeOffset? lastModified)
+        internal static int? EvaluatePreconditions(RequestHeaders requestHeaders, EntityTagHeaderValue? entityTag, DateTimeOffset? lastModified)
         {
             IList<EntityTagHeaderValue> ifMatch = requestHeaders.IfMatch;
             if (ifMatch?.Count > 0)
@@ -384,7 +384,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// <param name="entityTag">The current object entity tag.</param>
         /// <param name="lastModified">The current object modification date truncated to whole seconds.</param>
         /// <returns><see langword="true" /> when the range can be applied; otherwise the full object must be sent.</returns>
-        internal static bool IsRangeConditionSatisfied(RangeConditionHeaderValue ifRange, EntityTagHeaderValue entityTag, DateTimeOffset? lastModified)
+        internal static bool IsRangeConditionSatisfied(RangeConditionHeaderValue? ifRange, EntityTagHeaderValue? entityTag, DateTimeOffset? lastModified)
         {
             if (ifRange == null)
             {
@@ -484,7 +484,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// </summary>
         /// <param name="etag">The raw S3 entity tag, quoted or unquoted.</param>
         /// <returns>The typed entity tag, or <see langword="null" /> when S3 did not return a valid value.</returns>
-        private static EntityTagHeaderValue ParseEntityTag(string etag)
+        private static EntityTagHeaderValue? ParseEntityTag(string? etag)
         {
             if (string.IsNullOrWhiteSpace(etag))
             {
@@ -492,7 +492,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
             }
 
             string value = etag.StartsWith('"') || etag.StartsWith("W/", StringComparison.Ordinal) ? etag : $"\"{etag}\"";
-            return EntityTagHeaderValue.TryParse(value, out EntityTagHeaderValue parsed) ? parsed : null;
+            return EntityTagHeaderValue.TryParse(value, out EntityTagHeaderValue? parsed) ? parsed : null;
         }
 
         /// <summary>
@@ -528,7 +528,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// Applies updated options when configuration changes are detected,
         /// refreshing the virtual path and container root path from the new options.
         /// </summary>
-        private void OptionsOnChange(AWSS3FileSystemOptions options, string name, IHostingEnvironment hostingEnvironment)
+        private void OptionsOnChange(AWSS3FileSystemOptions options, string? name, IHostingEnvironment hostingEnvironment)
         {
             if (name != _name) return;
 

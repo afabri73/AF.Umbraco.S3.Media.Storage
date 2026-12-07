@@ -78,11 +78,11 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Canned ACL sent with uploads, or <see langword="null" /> to send none.
         /// </summary>
-        private readonly S3CannedACL _cannedACL;
+        private readonly S3CannedACL? _cannedACL;
         /// <summary>
         /// Server-side encryption requested for uploads, or <see langword="null" /> for the bucket default.
         /// </summary>
-        private readonly ServerSideEncryptionMethod _serverSideEncryptionMethod;
+        private readonly ServerSideEncryptionMethod? _serverSideEncryptionMethod;
         /// <summary>
         /// Separator of S3 key segments.
         /// </summary>
@@ -619,7 +619,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             try
             {
                 resolvedPath = ResolveBucketPath(path).TrimStart(Delimiter.ToCharArray());
-                string legacyPath = ResolveLegacyBucketPath(path)?.TrimStart(Delimiter.ToCharArray());
+                string? legacyPath = ResolveLegacyBucketPath(path)?.TrimStart(Delimiter.ToCharArray());
                 if (legacyPath != null && !ObjectExists(resolvedPath) && ObjectExists(legacyPath))
                 {
                     // Objects stored by versions up to 1.4.2 may use the URL-decoded key.
@@ -663,7 +663,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 return true;
             }
 
-            string legacyKey = ResolveLegacyBucketPath(path);
+            string? legacyKey = ResolveLegacyBucketPath(path);
             return legacyKey != null && ObjectExists(legacyKey);
         }
 
@@ -778,11 +778,11 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// Gets the public URL for the specified path, prepending the configured
         /// CDN hostname if available.
         /// </summary>
-        /// <param name="path">The media path, relative to the media root or including it.</param>
+        /// <param name="path">The media path, relative to the media root or including it; <c>null</c> resolves to the media root.</param>
         /// <returns>The full public URL for the media file.</returns>
-        public string GetUrl(string path)
+        public string GetUrl(string? path)
         {
-            string bucketPath = ResolveBucketPath(path);
+            string bucketPath = ResolveBucketPath(path ?? string.Empty);
 
             if (!string.IsNullOrWhiteSpace(_bucketHostName))
             {
@@ -1178,7 +1178,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <param name="path">The media path.</param>
         /// <param name="isDir"><see langword="true" /> to resolve a directory prefix ending with the delimiter.</param>
         /// <returns>The legacy key, or <see langword="null" /> when it cannot differ from <see cref="ResolveBucketPath(string, bool)" />.</returns>
-        internal string ResolveLegacyBucketPath(string path, bool isDir = false)
+        internal string? ResolveLegacyBucketPath(string path, bool isDir = false)
         {
             if (string.IsNullOrEmpty(path) || path.IndexOfAny(LegacyDecodedCharacters) < 0)
             {
@@ -1281,7 +1281,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// Detects SVG and common raster formats from the first bytes of a seekable stream, restoring its position.
         /// </summary>
         /// <returns>The detected MIME type, or <see langword="null" /> when unknown or the stream cannot seek.</returns>
-        private static string TryDetectMimeType(Stream inputStream)
+        private static string? TryDetectMimeType(Stream inputStream)
         {
             if (!inputStream.CanSeek)
             {
@@ -1374,7 +1374,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// </summary>
         private CultureInfo ResolveUiCulture()
         {
-            HttpContext context = _httpContextAccessor.HttpContext;
+            HttpContext? context = _httpContextAccessor.HttpContext;
             if (context == null)
             {
                 return CultureInfo.CurrentUICulture;
@@ -1391,7 +1391,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             }
 
             var backOfficeSecurityAccessor = context.RequestServices.GetService<IBackOfficeSecurityAccessor>();
-            string backOfficeLanguage = backOfficeSecurityAccessor?.BackOfficeSecurity?.CurrentUser?.Language;
+            string? backOfficeLanguage = backOfficeSecurityAccessor?.BackOfficeSecurity?.CurrentUser?.Language;
             if (!string.IsNullOrWhiteSpace(backOfficeLanguage) && AWSS3Localization.TryGetCulture(backOfficeLanguage, out CultureInfo backOfficeCulture))
             {
                 return backOfficeCulture;

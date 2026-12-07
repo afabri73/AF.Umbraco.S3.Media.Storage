@@ -1,5 +1,3 @@
-#nullable enable
-
 using Amazon.Extensions.NETCore.Setup;
 using Amazon.Runtime;
 using AF.Umbraco.S3.Media.Storage.Extensions;
