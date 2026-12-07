@@ -43,7 +43,7 @@ jobs:
         run: dotnet restore $TEST_PROJECT_PATH
 
       - name: Build
-        run: dotnet build $TEST_PROJECT_PATH -c Release --no-restore /p:GeneratePackageOnBuild=false
+        run: dotnet build $TEST_PROJECT_PATH -c Release --no-restore
 
       - name: Test
         run: dotnet test $TEST_PROJECT_PATH -c Release --no-build
@@ -75,7 +75,7 @@ jobs:
             10.0.x
 
       - name: Build host
-        run: dotnet build "$HOST_PROJECT" -c Release -f ${{ matrix.tfm }} /p:GeneratePackageOnBuild=false
+        run: dotnet build "$HOST_PROJECT" -c Release -f ${{ matrix.tfm }}
 
       - name: Start MinIO
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_smoke }}

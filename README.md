@@ -99,6 +99,8 @@ Create the NuGet package:
 dotnet pack src/AF.Umbraco.S3.Media.Storage/AF.Umbraco.S3.Media.Storage.csproj -c Release
 ```
 
+Building the project no longer creates a package; `dotnet pack` produces the `.nupkg` and a `.snupkg` symbol package with Source Link information.
+
 The suite includes regression coverage for S3 exception translation, awaited deletes, ImageSharp composer/provider ordering, missing-object 404 handling, metadata reuse, authorization failures, query routing, legacy constructors, complete S3 delivery, custom processors, SVG uploads, and rejection of invalid PNG content.
 
 ## Installation

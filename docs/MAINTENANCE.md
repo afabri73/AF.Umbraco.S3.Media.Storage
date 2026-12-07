@@ -26,8 +26,8 @@ _Last updated: 2026-09-08_
 9. Verify direct delivery with an unrelated query parameter such as `?v=...`, and transformed delivery with a registered command such as `?width=200&v=...`.
 10. Verify missing media returns HTTP 404 and authorization failures remain observable.
 11. Confirm the Umbraco 18 HMAC secret exists only in git-ignored local configuration.
-12. Update the version in the changelog and package project, then align README, NuGet release notes, and Marketplace metadata.
-13. Generate the `.nupkg` and inspect its version, dependency ranges, README, assemblies, XML documentation, and release notes.
+12. Update the version in the changelog and in the single `<Version>` property of the package project, then align README, NuGet release notes, and Marketplace metadata.
+13. Run `dotnet pack` (local builds no longer create packages) and inspect the `.nupkg` version, dependency ranges, README, assemblies, XML documentation, release notes, and repository commit, and check that the `.snupkg` symbol package is present.
 
 <!-- DOCSYNC:START -->
 ## Implementation Notes (Code-Aligned)

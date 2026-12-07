@@ -33,10 +33,10 @@ jobs:
         run: dotnet restore $TEST_PROJECT_PATH
 
       - name: Build
-        run: dotnet build $PROJECT_PATH -c Release --no-restore /p:GeneratePackageOnBuild=false
+        run: dotnet build $PROJECT_PATH -c Release --no-restore
 
       - name: Test
-        run: dotnet test $TEST_PROJECT_PATH -c Release --no-restore /p:GeneratePackageOnBuild=false
+        run: dotnet test $TEST_PROJECT_PATH -c Release --no-restore
 
       - name: Pack (manual only, version from csproj)
         if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -47,4 +47,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nupkg
-          path: output/*.nupkg
+          path: |
+            output/*.nupkg
+            output/*.snupkg
