@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591;1573;1574</NoWarn>
     <Title>AF Umbraco S3 Media Storage</Title>
     <Authors>Adriano Fabri</Authors>
+    <!-- Single source of the package and assembly version. -->
     <Version>1.4.2</Version>
     <Copyright>©2026 Adriano Fabri</Copyright>
     <Description>AWS S3 media storage provider for Umbraco 15/16/17/18 (.NET 9/10). Based on original Our.Umbraco.StorageProviders.AWSS3 project (not compatible with recent Umbraco versions), the new project is fully refactored, optimized and extended for modern Umbraco versions. Includes S3-backed IFileSystem integration, media delivery middleware, ImageSharp provider/cache, localized upload validation, configurable media/cache S3 prefixes and configurable cache-retention cleanup. No Program.cs changes required (auto-composed). Optional package-hosted smoke endpoints are available when AF_SMOKE_TESTS=1. Cached images replicate the corresponding media folder hierarchy under the cache prefix. Security note: this package does not introduce known Umbraco platform advisories; users should run patched Umbraco releases.</Description>
@@ -20,7 +20,17 @@
     <PackageIconUrl />
     <PackageIcon>Logo.jpg</PackageIcon>
     <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
-    <PackageVersion>1.4.2</PackageVersion>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- Source Link (built into the .NET SDK) and a symbol package for debugging the published package. -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <DebugType>portable</DebugType>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\brand\Logo.jpg" Pack="true" PackagePath="\" Link="Logo.jpg">

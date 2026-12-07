@@ -41,6 +41,8 @@
 - Moved the log prefix, the localized resource lookup, and the request culture helpers into one internal `AWSS3Localization` class instead of copies in the filesystem, image cache, upload middleware, and hosted services. Localized messages now never throw on a template that does not match its arguments.
 - Enabled nullable reference types in every package file except `AWSS3FileSystem`, `AWSS3FileSystemImageCache`, `AWSS3FileSystemMiddleware`, and `AWSS3FileSystemImageProvider`, which follow in later steps. `CannedACL` and `ServerSideEncryptionMethod` are now annotated as nullable, matching their unset default.
 - Enabled the string-comparison (`CA1309`, `CA1310`, `CA1847`, `CA1866`, `CA2249`) and constant logging template (`CA2254`) analyzers as warnings and fixed their findings. Media root and bucket prefix matching now use ordinal, case-insensitive comparison instead of the invariant culture.
+- Added Source Link repository information, embedded untracked sources, and a `.snupkg` symbol package, with deterministic `ContinuousIntegrationBuild` on GitHub Actions. The release workflow uploads the symbol package with the `.nupkg`.
+- Made `<Version>` the single source of the package version (removed the duplicate `PackageVersion`) and stopped creating a package on every local build (`GeneratePackageOnBuild`); use `dotnet pack` instead.
 
 ## 1.4.2 - 2026-09-08
 
