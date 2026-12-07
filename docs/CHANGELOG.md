@@ -53,6 +53,7 @@ Upgrading from 1.4.x: no code changes are required. Review the **BREAKING** entr
 - Documented every public and protected member with XML comments and removed the `CS1591`, `CS1573`, and `CS1574` suppressions, so missing or invalid documentation now fails the warning-free build. Generic summaries that only repeated member names were rewritten.
 - Rewrote the NuGet description and the README security section: instead of stating that the package introduces no Umbraco advisories, they now say that Umbraco 15 and 16 have reached end of life, remain supported at the community's request, and that sites should run the latest Umbraco patch and plan an upgrade. The description also notes that smoke endpoints need the Development environment.
 - Documented the minimal IAM policy for the media bucket and added a warning against enabling `CacheRetention:TestModeEnable` in production.
+- Added the 1.5.0 release notes and upgrade notes to the Umbraco Marketplace description.
 - Added an optional settings table to the README, with defaults and an example that enables `UseListObjectsV2` and a custom browser cache lifetime.
 
 ## 1.4.2 - 2026-09-08
