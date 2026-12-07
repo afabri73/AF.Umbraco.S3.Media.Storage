@@ -4,6 +4,16 @@ _Last updated: 2026-09-08_
 ## Package surface
 The package exposes Umbraco-integrated filesystem behavior through its S3 filesystem implementation and registers the required services and middleware automatically.
 
+## Public types and options
+
+| Type or option | Notes |
+|---|---|
+| `AWSS3FileSystemOptions` | Bound from `Umbraco:Storage:AWSS3:{name}` and validated at startup (`ValidateOnStart`). Options added in 1.5.0: `DeleteLegacyCachePrefixes`, `InMemoryBufferLimitMB`, `FailOnStartupCheck`, `BrowserCacheMaxAgeDays`, `UseListObjectsV2`, `CacheRetention:SweepOnThisInstance`, `CacheRetention:SweepIntervalHours`. `CannedACL` and `ServerSideEncryptionMethod` are nullable and unset by default. |
+| `AWSS3UserAlertException` | Storage failure with a localized message, returned as `503` problem details for Management API requests. |
+| `AWSS3InvalidImageException` | Upload rejected as an invalid image. Derives from `InvalidOperationException`; returned as `400` problem details for Management API requests. |
+| `AWSS3ScopedCacheHash` | ImageSharp cache hash registered by the package. The constructor that takes `IOptions<GlobalSettings>` removes the configured `UmbracoMediaPath` from cache keys; the parameterless constructor assumes `~/media`. |
+| `AWSS3ScopedCacheKey` | Not registered by the package. Marked `[Obsolete]` and planned for removal in a future major version. |
+
 ## Main runtime responsibilities
 - Handle stream upload to S3 for media files.
 - Resolve and read media streams from S3.

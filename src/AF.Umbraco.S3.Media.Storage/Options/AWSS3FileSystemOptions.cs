@@ -147,6 +147,17 @@ namespace AF.Umbraco.S3.Media.Storage.Options
         public int BrowserCacheMaxAgeDays { get; set; } = 7;
 
         /// <summary>
+        /// Gets or sets a value indicating whether S3 listings use the <c>ListObjectsV2</c> API instead of
+        /// <c>ListObjects</c> (V1). Defaults to <see langword="false" />.
+        /// </summary>
+        /// <remarks>
+        /// Both APIs return the same object keys, so media uploaded by any version of the package are found in either
+        /// mode. V2 is the API recommended by AWS; keep V1 for S3-compatible storage that does not support V2. The
+        /// setting applies to directory listings, deletes, cache cleanup, and the background retention sweep.
+        /// </remarks>
+        public bool UseListObjectsV2 { get; set; }
+
+        /// <summary>
         /// Normalizes an S3 key prefix: trims it, replaces backslashes with slashes, removes empty segments and outer
         /// slashes, and converts it to lowercase.
         /// </summary>

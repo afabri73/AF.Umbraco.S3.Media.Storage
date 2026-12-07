@@ -88,6 +88,7 @@ public sealed class AWSS3CacheRetentionHostedServiceTests
         };
         AWSS3FileSystemOptions options = S3TestInfrastructure.CreateOptions();
         options.CacheBucketPrefix = "tenant-a/cache";
+        options.UseListObjectsV2 = true;
 
         await CreateService(client, options).SweepAsync(CancellationToken.None);
 
@@ -143,10 +144,51 @@ public sealed class AWSS3CacheRetentionHostedServiceTests
         Assert.Equal(TimeSpan.FromHours(3), AWSS3CacheRetentionHostedService.GetSettings(options).Interval);
     }
 
+    /// <summary>
+    /// Verifies that the default V1 listing pages with the last key as marker when S3 returns no <c>NextMarker</c>.
+    /// </summary>
+    [Fact]
+    public async Task SweepAsync_DefaultV1Listing_PagesWithLastKeyMarker()
+    {
+        var markers = new List<string?>();
+        var deletedKeys = new List<string>();
+        using var client = new TestAmazonS3Client
+        {
+            ListHandler = (request, _) =>
+            {
+                markers.Add(request.Marker);
+                return Task.FromResult(request.Marker is null
+                    ? V1Page(true, ("cache/a-old.webp", 100), ("cache/b-new.webp", 1))
+                    : V1Page(false, ("cache/c-old.webp", 95)));
+            },
+            ListV2Handler = (_, _) => throw new InvalidOperationException("V2 must not be used by default."),
+            DeleteObjectsHandler = (request, _) =>
+            {
+                deletedKeys.AddRange(request.Objects.Select(o => o.Key));
+                return Task.FromResult(new DeleteObjectsResponse());
+            }
+        };
+        AWSS3FileSystemOptions options = S3TestInfrastructure.CreateOptions();
+
+        int deleted = await CreateService(client, options).SweepAsync(CancellationToken.None);
+
+        Assert.Equal(2, deleted);
+        Assert.Equal(["cache/a-old.webp", "cache/c-old.webp"], deletedKeys);
+        Assert.Equal([null, "cache/b-new.webp"], markers);
+    }
+
+    private static ListObjectsResponse V1Page(bool truncated, params (string Key, int AgeDays)[] objects) =>
+        new()
+        {
+            IsTruncated = truncated,
+            S3Objects = [.. objects.Select(o => new S3Object { Key = o.Key, LastModified = Now.UtcDateTime.AddDays(-o.AgeDays) })]
+        };
+
     private static AWSS3CacheRetentionHostedService CreateService(TestAmazonS3Client client, AWSS3CacheRetentionOptions retention)
     {
         AWSS3FileSystemOptions options = S3TestInfrastructure.CreateOptions();
         options.CacheRetention = retention;
+        options.UseListObjectsV2 = true;
         return CreateService(client, options);
     }
 

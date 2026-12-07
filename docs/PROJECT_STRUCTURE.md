@@ -29,6 +29,11 @@ This document describes the package structure for `AF.Umbraco.S3.Media.Storage`.
 
 - `src/AF.Umbraco.S3.Media.Storage/Core/AWSS3FileSystem.cs`: main S3 filesystem implementation and cache flow.
 - `src/AF.Umbraco.S3.Media.Storage/Core/ImageSharpValidationFileTypes.cs`: shared allow-list for formats that can be safely validated by ImageSharp.
+- `src/AF.Umbraco.S3.Media.Storage/Core/AWSS3Localization.cs`: shared log prefix, localized resource lookup, and request culture helpers.
+- `src/AF.Umbraco.S3.Media.Storage/Core/AWSS3ObjectListing.cs`: conversions between the S3 `ListObjects` (V1) and `ListObjectsV2` APIs and V1 pagination markers.
+- `src/AF.Umbraco.S3.Media.Storage/Services/AWSS3CacheRetentionHostedService.cs`: background sweep of expired image-cache objects.
+- `src/AF.Umbraco.S3.Media.Storage/Services/AWSS3StartupConnectivityHostedService.cs`: `HeadBucket` connectivity check at startup.
+- `src/AF.Umbraco.S3.Media.Storage/.editorconfig`: code analysis rules enabled as warnings for the package.
 - `src/AF.Umbraco.S3.Media.Storage/Middlewares/AWSS3FileSystemMiddleware.cs`: direct S3 media delivery and ImageSharp command routing.
 - `src/AF.Umbraco.S3.Media.Storage/Providers/AWSS3FileSystemImageProvider.cs`: per-object ImageSharp source resolution and missing-object handling.
 - `src/AF.Umbraco.S3.Media.Storage/Resolvers/AWSS3MediaImageResolver.cs`: source stream resolution with provider-supplied metadata.
