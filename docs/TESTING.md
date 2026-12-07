@@ -37,7 +37,7 @@ The middleware regression suite runs on .NET 9 and .NET 10. It verifies routing 
 
 ### Direct Media Delivery Regression
 
-The `AWSS3FileSystemMiddlewareDeliveryTests` class covers direct delivery of original media on .NET 9 and .NET 10. It verifies single-byte, open-ended, suffix, oversized, unsatisfiable, malformed, and multiple byte ranges, including the real content type and `Content-Length` on partial responses and CRLF delimiters in `multipart/byteranges` bodies. It also covers `If-None-Match`, `If-Modified-Since` (valid and malformed), `If-Unmodified-Since`, `If-Match`, and `If-Range` with entity tags and dates, `HEAD` and non-read methods, empty objects, and disposal of the S3 object response after complete, partial, and aborted downloads.
+The `AWSS3FileSystemMiddlewareDeliveryTests` class covers direct delivery of original media on .NET 9 and .NET 10. It verifies single-byte, open-ended, suffix, oversized, unsatisfiable, malformed, and multiple byte ranges, including the real content type and `Content-Length` on partial responses and CRLF delimiters in `multipart/byteranges` bodies. It also covers `If-None-Match`, `If-Modified-Since` (valid and malformed), `If-Unmodified-Since`, `If-Match`, and `If-Range` with entity tags and dates, `HEAD` and non-read methods, empty objects, disposal of the S3 object response after complete, partial, and aborted downloads, and the `Cache-Control` max-age from `BrowserCacheMaxAgeDays` (default 7 days).
 
 ### Media Path and Legacy Key Regression
 
@@ -49,7 +49,7 @@ The `AWSS3FileSystemImageCacheTests` class verifies that ImageSharp cache lookup
 
 ### Cache Retention Regression
 
-The `AWSS3CacheRetentionHostedServiceTests` class verifies that the background sweep deletes only expired objects under the configured cache prefix, follows `ListObjectsV2` continuation tokens, deletes in batches of at most 1,000 keys, does not contact S3 when retention is disabled or `SweepOnThisInstance` is `false`, and applies test-mode ages and intervals.
+The `AWSS3CacheRetentionHostedServiceTests` class verifies that the background sweep deletes only expired objects under the configured cache prefix, follows `ListObjectsV2` continuation tokens, deletes in batches of at most 1,000 keys, does not contact S3 when retention is disabled or `SweepOnThisInstance` is `false`, applies test-mode ages and intervals, and uses `SweepIntervalHours` (default 12 hours) in normal mode.
 
 ### Upload Validation Middleware Regression
 

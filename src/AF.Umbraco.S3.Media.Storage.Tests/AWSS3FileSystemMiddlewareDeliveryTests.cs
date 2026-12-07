@@ -317,17 +317,46 @@ public sealed class AWSS3FileSystemMiddlewareDeliveryTests : IDisposable
         Assert.Equal(1, result.Client.DisposedStreamCount);
     }
 
+    /// <summary>
+    /// Verifies that media responses send the default seven-day browser cache lifetime.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_DefaultOptions_SendsSevenDayMaxAge()
+    {
+        var result = await SendAsync();
+
+        CacheControlHeaderValue? cacheControl = result.Context.Response.GetTypedHeaders().CacheControl;
+        Assert.NotNull(cacheControl);
+        Assert.Equal(TimeSpan.FromDays(7), cacheControl.MaxAge);
+        Assert.True(cacheControl.MustRevalidate);
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="AWSS3FileSystemOptions.BrowserCacheMaxAgeDays" /> sets the <c>Cache-Control</c> max-age.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_ConfiguredBrowserCacheMaxAge_SendsConfiguredMaxAge()
+    {
+        AWSS3FileSystemOptions options = S3TestInfrastructure.CreateOptions();
+        options.BrowserCacheMaxAgeDays = 30;
+
+        var result = await SendAsync(options: options);
+
+        Assert.Equal(TimeSpan.FromDays(30), result.Context.Response.GetTypedHeaders().CacheControl?.MaxAge);
+    }
+
     private async Task<DeliveryResult> SendAsync(
         string? range = null,
         Dictionary<string, string>? headers = null,
         string method = "GET",
         byte[]? content = null,
         CancellationTokenSource? abort = null,
-        bool cancelOnCopy = false)
+        bool cancelOnCopy = false,
+        AWSS3FileSystemOptions? options = null)
     {
         var client = new RangeAwareS3Client(content ?? Content, cancelOnCopy ? abort : null);
         var middleware = new AWSS3FileSystemMiddleware(
-            new StaticOptionsMonitor(S3TestInfrastructure.CreateOptions()),
+            new StaticOptionsMonitor(options ?? S3TestInfrastructure.CreateOptions()),
             new StaticFileSystemProvider(null!),
             new TestUmbracoHostingEnvironment(),
             client,

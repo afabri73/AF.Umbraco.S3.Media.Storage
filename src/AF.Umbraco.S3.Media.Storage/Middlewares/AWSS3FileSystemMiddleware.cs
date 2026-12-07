@@ -47,9 +47,9 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// </summary>
         private readonly string _bucketName;
         /// <summary>
-        /// <c>Cache-Control</c> max-age sent with media responses.
+        /// <c>Cache-Control</c> max-age sent with media responses, from <see cref="AWSS3FileSystemOptions.BrowserCacheMaxAgeDays" />.
         /// </summary>
-        private readonly TimeSpan? _maxAge = TimeSpan.FromDays(7);
+        private TimeSpan _maxAge;
         /// <summary>
         /// S3 client used to read object metadata and content.
         /// </summary>
@@ -115,6 +115,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
             _rootPath = hostingEnvironment.ToAbsolute(fileSystemOptions.VirtualPath);
             _containerRootPath = AWSS3FileSystemOptions.NormalizeBucketPrefix(fileSystemOptions.MediaBucketPrefix, AWSS3FileSystemOptions.DefaultMediaBucketPrefix);
             _bucketName = fileSystemOptions.BucketName;
+            _maxAge = GetBrowserCacheMaxAge(fileSystemOptions);
 
             _s3Client = s3Client;
 
@@ -534,6 +535,15 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
 
             _rootPath = hostingEnvironment.ToAbsolute(options.VirtualPath);
             _containerRootPath = AWSS3FileSystemOptions.NormalizeBucketPrefix(options.MediaBucketPrefix, AWSS3FileSystemOptions.DefaultMediaBucketPrefix);
+            _maxAge = GetBrowserCacheMaxAge(options);
         }
+
+        /// <summary>
+        /// Converts <see cref="AWSS3FileSystemOptions.BrowserCacheMaxAgeDays" /> to the <c>Cache-Control</c> max-age.
+        /// </summary>
+        /// <param name="options">The filesystem options.</param>
+        /// <returns>The configured lifetime; negative values are treated as 0.</returns>
+        internal static TimeSpan GetBrowserCacheMaxAge(AWSS3FileSystemOptions options)
+            => TimeSpan.FromDays(Math.Max(0, options.BrowserCacheMaxAgeDays));
     }
 }

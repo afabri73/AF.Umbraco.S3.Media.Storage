@@ -224,6 +224,7 @@ Thumbnail cache retention is configurable via:
           "CacheRetention": {
             "Enabled": false,
             "NumberOfDays": 90,
+            "SweepIntervalHours": 12,
             "TestModeEnable": false,
             "TestModeSweepSeconds": 30,
             "TestModeMaxAgeMinutes": 10,
@@ -242,7 +243,7 @@ Rules:
 - **Do not enable `TestModeEnable` in production.** It sweeps the cache prefix every few seconds and deletes everything older than a few minutes, which multiplies S3 requests and empties the image cache. See `docs/CONFIGURATION.md`.
 - In normal mode, cleanup uses `NumberOfDays`.
 - In test mode, cleanup sweep/max-age are controlled in seconds/minutes.
-- Cleanup runs in a background service, outside user requests: the first sweep starts one minute after startup, then every 12 hours (test mode uses `TestModeSweepSeconds`).
+- Cleanup runs in a background service, outside user requests: the first sweep starts one minute after startup, then every `SweepIntervalHours` (default 12, range 1-720; test mode uses `TestModeSweepSeconds`).
 - `SweepOnThisInstance` (default `true`) decides whether this instance runs the sweep. In load-balanced deployments, keep it `true` on one instance only.
 - For production, an S3 lifecycle rule that expires objects under the cache prefix is the recommended alternative. Set `Enabled` to `false` when you use one. Example rule for the default `cache/` prefix and 90 days:
 

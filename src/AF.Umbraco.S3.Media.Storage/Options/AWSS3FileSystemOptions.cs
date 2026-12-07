@@ -136,6 +136,17 @@ namespace AF.Umbraco.S3.Media.Storage.Options
         public bool FailOnStartupCheck { get; set; } = true;
 
         /// <summary>
+        /// Gets or sets the browser cache lifetime, in days, sent as <c>Cache-Control: max-age</c> with media served
+        /// directly from S3. Defaults to 7.
+        /// </summary>
+        /// <remarks>
+        /// Responses also carry <c>must-revalidate</c>, an entity tag, and <c>Last-Modified</c>, so a browser revalidates
+        /// with a conditional request once the lifetime expires. 0 makes browsers revalidate on every request.
+        /// </remarks>
+        [Range(0, 365)]
+        public int BrowserCacheMaxAgeDays { get; set; } = 7;
+
+        /// <summary>
         /// Normalizes an S3 key prefix: trims it, replaces backslashes with slashes, removes empty segments and outer
         /// slashes, and converts it to lowercase.
         /// </summary>
@@ -176,6 +187,16 @@ namespace AF.Umbraco.S3.Media.Storage.Options
         /// </summary>
         [Range(1, 3650)]
         public int NumberOfDays { get; set; } = 90;
+
+        /// <summary>
+        /// Gets or sets the interval, in hours, between two sweeps outside test mode. Defaults to 12.
+        /// </summary>
+        /// <remarks>
+        /// Each sweep lists every object under the cache prefix, so a shorter interval removes expired objects sooner at
+        /// the cost of more S3 list requests.
+        /// </remarks>
+        [Range(1, 720)]
+        public int SweepIntervalHours { get; set; } = 12;
 
         /// <summary>
         /// Gets or sets a value indicating whether the sweep runs in test mode, using <see cref="TestModeSweepSeconds" />
