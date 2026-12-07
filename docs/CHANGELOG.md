@@ -33,6 +33,7 @@
 - Added a `CI` workflow that runs on pull requests and pushes to `main`: unit tests on .NET 9 and .NET 10, a Release build of the Umbraco 15, 16, 17, and 18 compatibility hosts, and an optional, manually started MinIO smoke test for each host.
 - Changed the release workflow to install the .NET 9 SDK alongside .NET 10, so the `net9.0` tests run on the .NET 9 runtime.
 - Documented the minimal IAM policy for the media bucket and added a warning against enabling `CacheRetention:TestModeEnable` in production.
+- Deprecated `AWSS3ScopedCacheKey` with `[Obsolete]`. The package never registered it (the S3 image cache uses `AWSS3ScopedCacheHash`); it stays available for sites that register it themselves and will be removed in a future major version.
 
 ## 1.4.2 - 2026-09-08
 

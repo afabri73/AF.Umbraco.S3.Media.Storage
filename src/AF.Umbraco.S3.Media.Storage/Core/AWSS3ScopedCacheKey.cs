@@ -13,6 +13,11 @@ namespace AF.Umbraco.S3.Media.Storage.Core
     /// <summary>
     /// Creates cache keys scoped by source media path and image command set.
     /// </summary>
+    /// <remarks>
+    /// This type is not registered by the package: the S3 image cache uses <see cref="AWSS3ScopedCacheHash"/>.
+    /// It is kept only for sites that register it themselves and will be removed in a future major version.
+    /// </remarks>
+    [Obsolete("AWSS3ScopedCacheKey is not used by the package and will be removed in a future major version. The S3 image cache uses AWSS3ScopedCacheHash.")]
     public class AWSS3ScopedCacheKey : ICacheKey
     {
         /// <summary>
