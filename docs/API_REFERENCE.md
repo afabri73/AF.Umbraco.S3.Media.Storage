@@ -1,5 +1,5 @@
 # API Reference
-_Last updated: 2026-09-08_
+_Last updated: 2026-12-07_
 
 ## Package surface
 The package exposes Umbraco-integrated filesystem behavior through its S3 filesystem implementation and registers the required services and middleware automatically.
@@ -19,6 +19,9 @@ The package exposes Umbraco-integrated filesystem behavior through its S3 filesy
 - Resolve and read media streams from S3.
 - Map missing S3 objects to filesystem not-found behavior while preserving authorization failures.
 - Route original and transformed media requests between the S3 delivery middleware and ImageSharp.
+- Serve `GET` and `HEAD` media requests with RFC 9110 byte ranges and conditional requests.
+- Clean expired image-cache objects from a background service.
+- Check bucket access at startup with `HeadBucket`.
 - Create mirrored and transformed caches only for supported image formats.
 - Validate supported raster uploads and return localized validation errors.
 

@@ -10,6 +10,7 @@ This manual describes the operational activities required to configure, test, re
 - Umbraco CMS `15.x`, `16.x`, `17.x`, or `18.x` (`18.x` requires `net10.0`).
 - An AWS S3 bucket or a compatible local service, for example MinIO.
 - AWS credentials configured through environment variables, a local profile, or the standard AWS SDK provider chain.
+- The S3 permissions of the [minimal IAM policy](../CONFIGURATION.md#minimal-iam-policy).
 
 ## Local Setup
 
@@ -43,7 +44,7 @@ The unit tests run on .NET 9 and .NET 10. They include regressions for accepted 
 
 ## Smoke Test
 
-Enable smoke endpoints only for development or CI:
+Enable smoke endpoints only for development or CI. They respond only when the host runs in the `Development` environment:
 
 ```bash
 AF_SMOKE_TESTS=1
@@ -59,16 +60,19 @@ Verify:
 
 1. Run build and tests.
 2. Validate the affected Umbraco hosts with a real media upload, direct media delivery, an ImageSharp transformation, and S3 cache inspection.
-3. Update version, release notes, and changelog.
-4. Generate the NuGet package.
-5. Inspect the package metadata, dependency ranges, README, assemblies, XML documentation, and release notes.
+3. Update the single `<Version>` property, release notes, changelog, README, and `umbraco-marketplace.json`.
+4. Generate the NuGet package with `dotnet pack` (builds no longer create packages).
+5. Inspect the package metadata, dependency ranges, README, assemblies, XML documentation, release notes, repository commit, and the `.snupkg` symbol package.
 6. Publish and tag only after the generated package has passed validation.
 
 ## Troubleshooting
 
 - SVG upload rejected: verify the installed version includes the `ImageSharpValidationFileTypes` rule.
 - Corrupted PNG/JPG files accepted: verify the write path goes through ImageSharp validation and unit tests are executed.
-- S3 errors during startup: check credentials, bucket, region, and permissions.
+- S3 errors during startup: check credentials, bucket, region, and the `s3:ListBucket` permission used by the `HeadBucket` check. Set `FailOnStartupCheck` to `false` to let the site start while the problem is investigated.
+- `OptionsValidationException` at startup: a required setting such as `BucketName` is missing or a value such as `InMemoryBufferLimitMB` is out of range; the exception names the setting.
+- Video does not play or seek on Safari or iOS: verify the installed version is 1.5.0 or later, which returns partial responses with the real content type.
+- Media named with `+` or `%` stored before 1.5.0: these objects are found through a read fallback that logs a warning; re-upload them to remove the warning.
 - Media uploaded but cache missing: verify image format, MIME detection, ImageSharp request commands, and write permissions on the `cache/` prefix.
 - Existing media loads but a transformed URL such as `?width=200` returns HTTP 404: verify that the installed package composes after Umbraco's ImageSharp setup and that `AWSS3FileSystemImageProvider` is the first registered `IImageProvider`.
 - Existing media with `?v=...` is not delivered: verify that the installed package strips unregistered ImageSharp commands before deciding whether the S3 middleware should serve the original object.

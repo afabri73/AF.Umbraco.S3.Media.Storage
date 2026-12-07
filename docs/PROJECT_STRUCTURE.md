@@ -1,5 +1,5 @@
 # Project Structure
-_Last updated: 2026-09-08_
+_Last updated: 2026-12-07_
 
 This document describes the package structure for `AF.Umbraco.S3.Media.Storage`.
 
@@ -41,7 +41,10 @@ This document describes the package structure for `AF.Umbraco.S3.Media.Storage`.
 - `src/AF.Umbraco.S3.Media.Storage.Tests/AWSS3FileSystemS3OperationTests.cs`: regression tests for AWS exception translation and awaited operations.
 - `src/AF.Umbraco.S3.Media.Storage.Tests/AWSS3FileSystemImageProviderTests.cs`: regression tests for provider ordering, metadata reuse, and missing-media pipeline behavior.
 - `src/AF.Umbraco.S3.Media.Storage.Tests/AWSS3FileSystemMiddlewareImageSharpTests.cs`: regression tests for original/transformed media query routing and constructor compatibility.
-- `.github/workflows/build-release-to-nuget.yaml`: package build, test, and manual NuGet artifact generation.
+- `src/AF.Umbraco.S3.Media.Storage.Tests/AWSS3FileSystemMiddlewareDeliveryTests.cs`: regression tests for range, conditional, and `HEAD` media delivery.
+- `.github/workflows/build-release-to-nuget.yaml`: package build, test, and manual NuGet and symbol package generation.
+- `.github/workflows/ci.yml`: unit tests and host builds on pull requests and pushes to `main`, with an optional MinIO smoke test.
+- `.github/dependabot.yml`: weekly updates for GitHub Actions and NuGet packages.
 
 ## Localization resources
 

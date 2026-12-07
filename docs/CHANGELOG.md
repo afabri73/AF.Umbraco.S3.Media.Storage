@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-07
+
 Upgrading from 1.4.x: no code changes are required. Review the **BREAKING** entries below: options are now validated at startup, the startup check needs `s3:ListBucket`, smoke endpoints run only in the `Development` environment, and the upload validation middleware no longer sets the request culture outside the Management API. Media named with `+` or `%` stored by earlier versions are still found through a read fallback; sites with a custom `UmbracoMediaPath` regenerate transformed images once.
 
 - **BREAKING** Changed file system options to be validated when the host starts (`ValidateOnStart`), so a missing `BucketName` or an out-of-range value such as `InMemoryBufferLimitMB` stops startup with a clear `OptionsValidationException` instead of failing on the first media request. Check the `Umbraco:Storage:AWSS3:Media` settings before upgrading.

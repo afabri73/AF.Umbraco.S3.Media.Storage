@@ -27,7 +27,7 @@ The unit test project targets .NET 9 and .NET 10. It covers shared package rules
 ## Host validation quick checks
 
 - Hosts do not require `Program.cs` changes; the package composer wires everything automatically.
-- Run host smoke endpoints with `AF_SMOKE_TESTS=1` to validate boot and media upload path.
+- Run host smoke endpoints with `AF_SMOKE_TESTS=1` and `ASPNETCORE_ENVIRONMENT=Development` to validate boot and media upload path; outside Development the endpoints are not served.
 - Smoke endpoints:
   - `GET /smoke/health`
   - `POST /smoke/media-upload`
@@ -88,6 +88,14 @@ task deduplication is working.
 - Neutral/default fallback is `AWSS3FileSystem.resx` (English content).
 - If a user culture-specific resource is available (for example `it-IT`), it is used automatically; otherwise the default English resource is used.
 - `AF.Umbraco.S3.Media.Storage.csproj` keeps explicit `EmbeddedResource` mappings so manifest names remain `AF.Umbraco.S3.Media.Storage.Core.AWSS3FileSystem*` for runtime compatibility.
+
+## Code quality
+
+- Building the package project no longer creates a NuGet package; run `dotnet pack` when a package is needed.
+- Nullable reference types are enabled for the whole package project (`<Nullable>enable</Nullable>`); new code must build without nullable warnings.
+- Missing or invalid XML documentation (`CS1591`, `CS1573`, `CS1574`) is reported as a warning and is not suppressed: the package project must build without warnings, apart from the `NU1902`/`NU1903` advisories reported for packages that Umbraco brings in transitively, starting from the minimum supported version `15.0.0` (see the README section "Supported Umbraco versions and security").
+- `src/AF.Umbraco.S3.Media.Storage/.editorconfig` lists the code analysis rules enabled as warnings. Add a rule only after fixing its findings.
+- The `CI` workflow runs on every pull request; see [Testing](TESTING.md).
 
 ## Documentation standards
 

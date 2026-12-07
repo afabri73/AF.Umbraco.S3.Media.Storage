@@ -9,9 +9,10 @@ This package replaces the default media file system with an S3-backed implementa
 - ImageSharp integration for dynamic thumbnails.
 - Mirrored S3 cache for supported image files plus ImageSharp transformed images.
 - Localized server-side validation for malformed image uploads.
-- Startup S3 connectivity check that blocks app boot on connection failure.
-- Optional package-hosted smoke endpoints (opt-in via `AF_SMOKE_TESTS=1`).
-- Optional cache-retention cleanup with normal and test modes.
+- HTTP range and conditional requests for direct media delivery, including video playback and seeking on Safari and iOS.
+- Startup S3 connectivity check (`HeadBucket`) that blocks app boot on failure by default, plus startup validation of the package options.
+- Optional package-hosted smoke endpoints for the Development environment (opt-in via `AF_SMOKE_TESTS=1`).
+- Optional background cache-retention cleanup with normal and test modes.
 - Cache folder structure that mirrors the media folder structure.
 
 ## Credits
@@ -31,7 +32,7 @@ Thanks to community contributors:
 
 ## Compatibility
 
-- Current package version: `1.4.2`
+- Current package version: `1.5.0`
 - Umbraco CMS: `15.x`, `16.x`, `17.x`, `18.x`
 - .NET: `9.0`, `10.0` (Umbraco 17.x and 18.x require `10.0`)
 - AWS SDK for .NET: `AWSSDK.S3` + `AWSSDK.Extensions.NETCore.Setup`
@@ -77,8 +78,6 @@ Original media is now delivered from S3 when the URL contains only query paramet
 The `ImageSharpMiddlewareOptions.OnParseCommandsAsync` callback remains exclusively managed by the ImageSharp middleware, avoiding duplicate invocations and related side effects. URLs that rely on commands created only by this callback must include at least one registered command to be routed to ImageSharp.
 
 Thanks to [koty10](https://github.com/koty10) for the query-routing contribution in [PR #9](https://github.com/afabri73/AF.Umbraco.S3.Media.Storage/pull/9), and to [ElBart00](https://github.com/ElBart00) for reporting the asynchronous S3 failure mode in [issue #10](https://github.com/afabri73/AF.Umbraco.S3.Media.Storage/issues/10).
-
-## Previous Releases
 
 `1.4.1` updates contributor credits in the README and Umbraco Marketplace metadata.
 
