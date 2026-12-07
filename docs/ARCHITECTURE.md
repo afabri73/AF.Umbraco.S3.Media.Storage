@@ -91,7 +91,7 @@ Responsibilities:
 - `AWSS3MediaImageResolver`
 - `AWSS3FileSystemImageCache`
 - `AWSS3ScopedCacheHash`
-- `AWSS3ScopedCacheKey` (legacy helper)
+- `AWSS3ScopedCacheKey` (legacy helper, not registered, marked `[Obsolete]`)
 
 Responsibilities:
 
