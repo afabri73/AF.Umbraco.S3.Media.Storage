@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -131,7 +132,7 @@ namespace AF.Umbraco.S3.Media.Storage.Services
             }
 
             DateTime cutoff = _timeProvider.GetUtcNow().UtcDateTime.Subtract(settings.MaxAge);
-            var request = new ListObjectsV2Request
+            var request = new ListObjectsRequest
             {
                 BucketName = options.BucketName,
                 Prefix = AWSS3FileSystemImageCache.BuildCachePath(options.CacheBucketPrefix).TrimEnd('/') + "/"
@@ -139,11 +140,9 @@ namespace AF.Umbraco.S3.Media.Storage.Services
 
             int deleted = 0;
             var pending = new List<KeyVersion>(DeleteBatchSize);
-            ListObjectsV2Response response;
-            do
+            await foreach (ListObjectsResponse page in ListPagesAsync(request, options.UseListObjectsV2, cancellationToken).ConfigureAwait(false))
             {
-                response = await _s3Client.ListObjectsV2Async(request, cancellationToken).ConfigureAwait(false);
-                foreach (S3Object s3Object in response.S3Objects ?? Enumerable.Empty<S3Object>())
+                foreach (S3Object s3Object in page.S3Objects ?? Enumerable.Empty<S3Object>())
                 {
                     if (s3Object.LastModified.HasValue && s3Object.LastModified.Value.ToUniversalTime() < cutoff)
                     {
@@ -154,10 +153,7 @@ namespace AF.Umbraco.S3.Media.Storage.Services
                         }
                     }
                 }
-
-                request.ContinuationToken = response.NextContinuationToken;
             }
-            while (response.IsTruncated == true && !string.IsNullOrEmpty(response.NextContinuationToken));
 
             if (pending.Count > 0)
             {
@@ -165,6 +161,49 @@ namespace AF.Umbraco.S3.Media.Storage.Services
             }
 
             return deleted;
+        }
+
+        /// <summary>
+        /// Lists every page under the request prefix with the configured S3 list API.
+        /// </summary>
+        /// <param name="request">The V1 request describing the listing; in V1 mode its <c>Marker</c> is updated between pages.</param>
+        /// <param name="useV2">Whether to use <c>ListObjectsV2</c> instead of <c>ListObjects</c> (V1).</param>
+        /// <param name="cancellationToken">Signals host shutdown.</param>
+        /// <returns>The pages, as V1 responses.</returns>
+        private async IAsyncEnumerable<ListObjectsResponse> ListPagesAsync(
+            ListObjectsRequest request,
+            bool useV2,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            if (useV2)
+            {
+                ListObjectsV2Request v2Request = AWSS3ObjectListing.ToV2Request(request);
+                ListObjectsV2Response v2Response;
+                do
+                {
+                    v2Response = await _s3Client.ListObjectsV2Async(v2Request, cancellationToken).ConfigureAwait(false);
+                    yield return AWSS3ObjectListing.ToV1Response(v2Response);
+                    v2Request.ContinuationToken = v2Response.NextContinuationToken;
+                }
+                while (v2Response.IsTruncated == true && !string.IsNullOrEmpty(v2Response.NextContinuationToken));
+
+                yield break;
+            }
+
+            ListObjectsResponse response;
+            while (true)
+            {
+                response = await _s3Client.ListObjectsAsync(request, cancellationToken).ConfigureAwait(false);
+                yield return response;
+
+                string? marker = response.IsTruncated == true ? AWSS3ObjectListing.GetNextMarker(response) : null;
+                if (string.IsNullOrEmpty(marker) || string.Equals(marker, request.Marker, StringComparison.Ordinal))
+                {
+                    yield break;
+                }
+
+                request.Marker = marker;
+            }
         }
 
         /// <summary>

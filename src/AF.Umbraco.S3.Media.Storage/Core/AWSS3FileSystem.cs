@@ -56,6 +56,10 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// </summary>
         private readonly long _inMemoryBufferLimitBytes;
         /// <summary>
+        /// Whether listings use the S3 <c>ListObjectsV2</c> API instead of <c>ListObjects</c> (V1).
+        /// </summary>
+        private readonly bool _useListObjectsV2;
+        /// <summary>
         /// Name of the bucket that stores media and cache objects.
         /// </summary>
         private readonly string _bucketName;
@@ -126,6 +130,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             _cacheBucketPrefix = AWSS3FileSystemOptions.NormalizeBucketPrefix(options.CacheBucketPrefix, AWSS3FileSystemOptions.DefaultCacheBucketPrefix);
             _deleteLegacyCachePrefixes = options.DeleteLegacyCachePrefixes;
             _inMemoryBufferLimitBytes = Math.Max(0, options.InMemoryBufferLimitMB) * 1024L * 1024L;
+            _useListObjectsV2 = options.UseListObjectsV2;
             _cannedACL = options.CannedACL;
             _serverSideEncryptionMethod = options.ServerSideEncryptionMethod;
             _rootPath = hostingEnvironment.ToAbsolute(options.VirtualPath);
@@ -240,8 +245,8 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 MaxKeys = 1
             };
 
-            var response = ExecuteS3Task(client => client.ListObjectsAsync(request));
-            return response.S3Objects.Count > 0;
+            var response = ListPage(request);
+            return response.S3Objects?.Count > 0;
         }
 
         /// <summary>
@@ -903,23 +908,58 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             Execute(client => request(client).ConfigureAwait(false).GetAwaiter().GetResult());
 
         /// <summary>
-        /// Runs a <c>ListObjects</c> request and follows its continuation markers until every page is read.
+        /// Runs a list request and follows its continuation until every page is read.
         /// </summary>
-        /// <param name="request">The initial list request; its <c>Marker</c> is updated between pages.</param>
+        /// <remarks>
+        /// Uses <c>ListObjects</c> (V1) by default, and <c>ListObjectsV2</c> when
+        /// <see cref="AWSS3FileSystemOptions.UseListObjectsV2" /> is enabled; V2 pages are returned as V1 responses.
+        /// Both APIs return the same keys, so media stored by any version are listed in either mode.
+        /// </remarks>
+        /// <param name="request">The initial list request; in V1 mode its <c>Marker</c> is updated between pages.</param>
         /// <returns>An enumeration of paged S3 list responses, requested lazily.</returns>
         protected virtual IEnumerable<ListObjectsResponse> ExecuteWithContinuation(ListObjectsRequest request)
         {
+            if (_useListObjectsV2)
+            {
+                ListObjectsV2Request v2Request = AWSS3ObjectListing.ToV2Request(request);
+                ListObjectsV2Response v2Response;
+                do
+                {
+                    v2Response = ExecuteS3Task(client => client.ListObjectsV2Async(v2Request));
+                    yield return AWSS3ObjectListing.ToV1Response(v2Response);
+                    v2Request.ContinuationToken = v2Response.NextContinuationToken;
+                }
+                while (v2Response.IsTruncated == true && !string.IsNullOrEmpty(v2Response.NextContinuationToken));
+
+                yield break;
+            }
 
             var response = ExecuteS3Task(client => client.ListObjectsAsync(request));
             yield return response;
 
             while (response.IsTruncated == true)
             {
-                request.Marker = response.NextMarker;
+                string? marker = AWSS3ObjectListing.GetNextMarker(response);
+                if (string.IsNullOrEmpty(marker) || string.Equals(marker, request.Marker, StringComparison.Ordinal))
+                {
+                    yield break;
+                }
+
+                request.Marker = marker;
                 response = ExecuteS3Task(client => client.ListObjectsAsync(request));
                 yield return response;
             }
         }
+
+        /// <summary>
+        /// Reads the first page of a list request with the configured S3 list API.
+        /// </summary>
+        /// <param name="request">The list request.</param>
+        /// <returns>The first page, as a V1 response.</returns>
+        private ListObjectsResponse ListPage(ListObjectsRequest request) =>
+            _useListObjectsV2
+                ? AWSS3ObjectListing.ToV1Response(ExecuteS3Task(client => client.ListObjectsV2Async(AWSS3ObjectListing.ToV2Request(request))))
+                : ExecuteS3Task(client => client.ListObjectsAsync(request));
 
         /// <summary>
         /// Deletes every object under an S3 prefix in batches of <see cref="BatchSize" />; an empty prefix is ignored.

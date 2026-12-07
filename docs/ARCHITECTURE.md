@@ -112,8 +112,8 @@ Responsibilities:
 
 Retention runs in `AWSS3CacheRetentionHostedService`, a background service outside user requests:
 
-- The first sweep starts one minute after application startup; later sweeps run every 12 hours.
-- Each sweep lists the cache prefix with `ListObjectsV2` page by page and deletes expired objects in batches of up to 1,000 keys.
+- The first sweep starts one minute after application startup; later sweeps run every `SweepIntervalHours` (default 12).
+- Each sweep lists the cache prefix page by page (with `ListObjects`, or `ListObjectsV2` when `UseListObjectsV2` is enabled) and deletes expired objects in batches of up to 1,000 keys.
 - If disabled, or if `SweepOnThisInstance` is `false`, the sweep does nothing.
 - If test mode is enabled, it overrides `Enabled` and uses fast sweep/max-age values.
 - A failed sweep is logged as a warning and retried after one minute.

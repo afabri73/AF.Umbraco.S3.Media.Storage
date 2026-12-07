@@ -27,6 +27,8 @@ The file system options are validated when the host starts. A missing `BucketNam
 
 `Umbraco:Storage:AWSS3:Media:BrowserCacheMaxAgeDays` (default `7`, range `0`-`365`) is the `Cache-Control: max-age` sent with media served directly from S3. Responses also carry `must-revalidate`, an `ETag`, and `Last-Modified`, so once the lifetime expires browsers revalidate with a conditional request and get `304 Not Modified` when the object is unchanged. `0` makes browsers revalidate on every request. It does not affect ImageSharp-processed images, whose browser cache lifetime is set by Umbraco's ImageSharp settings (`Umbraco:CMS:Imaging:Cache:BrowserMaxAge`).
 
+`Umbraco:Storage:AWSS3:Media:UseListObjectsV2` (default `false`) makes every S3 listing (directory listings, deletes, cache cleanup, and the retention sweep) use the `ListObjectsV2` API instead of `ListObjects` (V1). The two APIs return the same object keys, so media uploaded by earlier versions of the package are found in both modes and nothing needs to be migrated. V2 is the API recommended by AWS; keep the default for S3-compatible storage that does not support V2.
+
 `Umbraco:Storage:AWSS3:Media:CacheRetention:SweepIntervalHours` (default `12`, range `1`-`720`) is the interval between two retention sweeps outside test mode. Each sweep lists every object under the cache prefix, so a shorter interval removes expired objects sooner at the cost of more S3 list requests. The first sweep starts one minute after startup, and a failed sweep is retried after one minute; these two delays are fixed.
 
 Both values are normalized by trimming leading/trailing slashes, converting backslashes to forward slashes, removing empty path segments, and lowercasing the prefix. Empty values fall back to their defaults.
@@ -92,7 +94,7 @@ What each permission is used for:
 
 | Permission | Operations |
 |---|---|
-| `s3:ListBucket` | Startup check (`HeadBucket`), directory listings, cache cleanup on delete, retention sweep (`ListObjectsV2`), and the `404` returned for missing objects (without it S3 answers `403`). |
+| `s3:ListBucket` | Startup check (`HeadBucket`), directory listings, cache cleanup on delete, retention sweep (`ListObjects`, or `ListObjectsV2` with `UseListObjectsV2`; both need the same permission), and the `404` returned for missing objects (without it S3 answers `403`). |
 | `s3:GetObject` | Media delivery, metadata reads (`HeadObject`), ImageSharp source and cache reads. |
 | `s3:PutObject` | Media uploads and ImageSharp cache writes. |
 | `s3:DeleteObject` | Media deletes, cache cleanup, and the retention sweep (`DeleteObjects` is authorized per object by this permission). |
