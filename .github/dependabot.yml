@@ -1,0 +1,49 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # Package: Umbraco keeps its compatible range [15.0.0,19.0.0) and ImageSharp stays on 3.x,
+  # the line used by Umbraco 15-18, so their updates are not proposed here.
+  - package-ecosystem: nuget
+    directory: /src/AF.Umbraco.S3.Media.Storage
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "Umbraco.Cms.*"
+      - dependency-name: "SixLabors.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "AWSSDK.*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      aws-sdk:
+        patterns:
+          - "AWSSDK.*"
+
+  - package-ecosystem: nuget
+    directory: /src/AF.Umbraco.S3.Media.Storage.Tests
+    schedule:
+      interval: weekly
+    groups:
+      test-tools:
+        patterns:
+          - "*"
+
+  # Compatibility hosts: each host stays on its Umbraco major; only minor and patch updates are proposed.
+  - package-ecosystem: nuget
+    directories:
+      - /src/Umbraco.Cms.15.x
+      - /src/Umbraco.Cms.16.x
+      - /src/Umbraco.Cms.17.x
+      - /src/Umbraco.Cms.18.x
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

@@ -91,6 +91,8 @@ The package targets both `net9.0` and `net10.0`; the build must remain free of e
 - **Host build** builds each compatibility host in Release: Umbraco 15 and 16 on `net9.0` and `net10.0`, Umbraco 17 and 18 on `net10.0`.
 - **Smoke test** (optional) runs only from *Run workflow* with `run_smoke` checked. Each host job starts a MinIO container, creates `smoke-bucket`, and runs `scripts/run-host-smoke.sh` against it.
 
+All workflow actions are pinned to a commit SHA, with the version in a comment. Dependabot (`.github/dependabot.yml`) proposes weekly updates for the actions and the NuGet packages. It does not propose Umbraco updates for the package, which keeps its `[15.0.0,19.0.0)` range, nor major updates of ImageSharp or the AWS SDK; each compatibility host only receives minor and patch updates within its Umbraco major.
+
 ## Smoke endpoint
 
 For explicitly enabled local or CI checks:
