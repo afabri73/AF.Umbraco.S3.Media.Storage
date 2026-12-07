@@ -38,6 +38,32 @@ Thanks to community contributors:
 
 ## Current Release
 
+`1.5.0` fixes media delivery and storage behavior and hardens the package for production across Umbraco `15.x`-`18.x`:
+
+- **Media delivery:** byte ranges and conditional requests follow RFC 9110. Partial responses carry the real content type and length, which restores video and audio playback on Safari and iOS. Failed preconditions return `412` instead of HTTP 500, `HEAD` no longer downloads the object, and S3 responses are disposed after streaming.
+- **Object keys:** media paths are no longer URL-decoded, so `a+b.jpg` is stored as `a+b.jpg`. Objects stored by earlier versions under the decoded key are still found through a one-time read fallback for paths containing `+` or `%`.
+- **Cache and memory:** image-cache retention runs in a background service instead of inside user requests (`CacheRetention:SweepOnThisInstance` selects the instances that sweep and `CacheRetention:SweepIntervalHours` sets how often), large media are buffered in temporary files (`InMemoryBufferLimitMB`), and the ImageSharp cache reuses the package S3 client and its credentials.
+- **Deletes:** `DeleteLegacyCachePrefixes` can stop deletes from touching the fixed `cache/` prefixes in shared buckets, and a cache cleanup failure after a successful delete is logged as a warning.
+- **Startup and validation:** the connectivity check uses `HeadBucket` (only `s3:ListBucket` is needed) and can be made non-blocking with `FailOnStartupCheck`; options are validated at startup; upload validation runs only for Management API requests and no longer changes the request culture; invalid images raise `AWSS3InvalidImageException`.
+- **S3 listings:** `UseListObjectsV2` switches listings to the `ListObjectsV2` API (V1 stays the default, and existing media work in both modes); V1 listings of more than 1,000 objects no longer repeat the first page; failed retention sweeps are retried with exponential backoff.
+- **Browser cache:** `BrowserCacheMaxAgeDays` sets the `Cache-Control` max-age of media served directly from S3 (default 7 days).
+- **Security and packaging:** smoke endpoints require the Development environment; the minimal IAM policy is documented; the package ships Source Link and a symbol package; CI runs on every pull request; the package code has nullable reference types enabled and complete XML documentation.
+
+`AWSS3ScopedCacheKey` is deprecated and will be removed in a future major version. See the [changelog](docs/CHANGELOG.md) for the full list.
+
+### Upgrading from 1.4.x
+
+No code changes are required. Before upgrading, check these behavior changes:
+
+- **Options are validated at startup:** a missing `BucketName` or an out-of-range value stops the site with an `OptionsValidationException` that names the setting.
+- **Startup check:** it now uses `HeadBucket`, which needs `s3:ListBucket` on the bucket. Grant it, or set `FailOnStartupCheck` to `false`.
+- **Smoke endpoints:** they respond only in the `Development` environment, even with `AF_SMOKE_TESTS=1`.
+- **Request culture:** the upload validation middleware no longer sets the culture from `Accept-Language` or `X-UI-Culture` outside the Management API. Sites that relied on it must configure ASP.NET Core request localization.
+- **Media named with `+` or `%`:** new uploads keep the name literally; objects stored by earlier versions are found through a read fallback that logs a warning. Re-upload them to remove the warning.
+- **Custom `UmbracoMediaPath`:** transformed images are regenerated once under the new cache keys.
+
+## Previous Releases
+
 `1.4.2` improves S3 media delivery and ImageSharp integration across Umbraco `15.x`-`18.x`:
 
 Missing S3 objects now follow the filesystem and HTTP not-found paths instead of surfacing asynchronous AWS failures as `AggregateException` and HTTP 500. Synchronous `IFileSystem` operations observe AWS task failures inside the existing exception-mapping boundary, including reads, metadata, listing, uploads, and deletes.
