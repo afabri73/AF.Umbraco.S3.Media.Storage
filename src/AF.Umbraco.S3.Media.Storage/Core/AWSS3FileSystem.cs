@@ -157,7 +157,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         {
             if (path == null) throw new ArgumentNullException(nameof(path));
 
-            return path.Replace("\\", "/", StringComparison.InvariantCultureIgnoreCase);
+            return path.Replace("\\", "/", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -446,11 +446,11 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             path = ResolveBucketPath(path, true);
 
             string filename = Path.GetFileNameWithoutExtension(filter);
-            if (filename.EndsWith("*"))
+            if (filename.EndsWith('*'))
                 filename = filename[..^1];
 
             string ext = Path.GetExtension(filter);
-            if (ext.Contains("*"))
+            if (ext.Contains('*'))
                 ext = string.Empty;
 
             var request = new ListObjectsRequest
@@ -696,7 +696,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             fullPathOrUrl = path;
 
             // Strip the virtual media path.
-            if (fullPathOrUrl.StartsWith(_rootPath, StringComparison.InvariantCultureIgnoreCase))
+            if (fullPathOrUrl.StartsWith(_rootPath, StringComparison.OrdinalIgnoreCase))
             {
                 fullPathOrUrl = fullPathOrUrl[_rootPath.Length..];
                 fullPathOrUrl = fullPathOrUrl.TrimStart(Delimiter.ToCharArray());
@@ -1191,17 +1191,17 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 path = path.TrimStart(Delimiter.ToCharArray());
             }
 
-            if (path.StartsWith(Delimiter))
+            if (path.StartsWith(Delimiter, StringComparison.Ordinal))
                 path = path[1..];
 
             // Remove key prefix if duplicate, without matching partial sibling prefixes.
             if (IsMediaBucketPrefixPath(path))
                 path = path[_mediaBucketPrefix.Length..];
 
-            if (isDir && !path.EndsWith(Delimiter))
+            if (isDir && !path.EndsWith(Delimiter, StringComparison.Ordinal))
                 path = string.Concat(path, Delimiter);
 
-            if (path.StartsWith(Delimiter))
+            if (path.StartsWith(Delimiter, StringComparison.Ordinal))
                 path = path[1..];
 
             return string.Concat(_mediaBucketPrefix, "/", urlDecode ? WebUtility.UrlDecode(path) : path);
@@ -1222,13 +1222,13 @@ namespace AF.Umbraco.S3.Media.Storage.Core
 
         private bool IsMediaBucketPrefixPath(string path) =>
             !string.IsNullOrEmpty(_mediaBucketPrefix)
-            && (path.Equals(_mediaBucketPrefix, StringComparison.InvariantCultureIgnoreCase)
-                || path.StartsWith(_mediaBucketPrefix + Delimiter, StringComparison.InvariantCultureIgnoreCase));
+            && (path.Equals(_mediaBucketPrefix, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(_mediaBucketPrefix + Delimiter, StringComparison.OrdinalIgnoreCase));
 
         private bool IsRootPath(string path) =>
             !string.IsNullOrEmpty(_rootPath)
-            && (path.Equals(_rootPath, StringComparison.InvariantCultureIgnoreCase)
-                || path.StartsWith(_rootPath.TrimEnd(Delimiter.ToCharArray()) + Delimiter, StringComparison.InvariantCultureIgnoreCase));
+            && (path.Equals(_rootPath, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(_rootPath.TrimEnd(Delimiter.ToCharArray()) + Delimiter, StringComparison.OrdinalIgnoreCase));
 
         private static string CombineUrl(string root, string path)
         {
@@ -1311,7 +1311,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 if (bytesRead > 0)
                 {
                     var sample = System.Text.Encoding.UTF8.GetString(header, 0, bytesRead);
-                    if (sample.IndexOf("<svg", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (sample.Contains("<svg", StringComparison.OrdinalIgnoreCase))
                     {
                         return "image/svg+xml";
                     }

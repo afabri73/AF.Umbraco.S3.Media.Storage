@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 
 namespace AF.Umbraco.S3.Media.Storage.Exceptions

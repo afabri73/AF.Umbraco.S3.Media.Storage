@@ -1,4 +1,6 @@
-﻿using Amazon.S3;
+#nullable enable
+
+using Amazon.S3;
 using System;
 using System.ComponentModel.DataAnnotations;
 
@@ -40,9 +42,9 @@ namespace AF.Umbraco.S3.Media.Storage.Options
 
         public string BucketHostName { get; set; } = null!;
 
-        public S3CannedACL CannedACL { get; set; }
+        public S3CannedACL? CannedACL { get; set; }
 
-        public ServerSideEncryptionMethod ServerSideEncryptionMethod { get; set; }
+        public ServerSideEncryptionMethod? ServerSideEncryptionMethod { get; set; }
 
         public AWSS3CacheRetentionOptions CacheRetention { get; set; } = new();
 

@@ -1,3 +1,5 @@
+#nullable enable
+
 using AF.Umbraco.S3.Media.Storage.Interfaces;
 using AF.Umbraco.S3.Media.Storage.Options;
 using Microsoft.AspNetCore.Hosting;
@@ -31,7 +33,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// <returns>A task that completes when the request has been handled.</returns>
         public async Task InvokeAsync(HttpContext context, RequestDelegate next)
         {
-            IWebHostEnvironment environment = context.RequestServices?.GetService<IWebHostEnvironment>();
+            IWebHostEnvironment? environment = context.RequestServices?.GetService<IWebHostEnvironment>();
             if (environment?.IsDevelopment() != true)
             {
                 await next(context);

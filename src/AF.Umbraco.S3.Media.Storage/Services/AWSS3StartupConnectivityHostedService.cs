@@ -1,3 +1,5 @@
+#nullable enable
+
 using Amazon.S3.Model;
 using Amazon.S3;
 using Microsoft.Extensions.Hosting;
@@ -47,9 +49,12 @@ namespace AF.Umbraco.S3.Media.Storage.Services
 
             if (string.IsNullOrWhiteSpace(bucketName))
             {
-                string message = $"{AWSS3Localization.LogPrefix} Missing required bucket configuration for {AWSS3FileSystemOptions.MediaFileSystemName}.";
-                _logger.LogCritical(message);
-                throw new InvalidOperationException(message);
+                _logger.LogCritical(
+                    "{LogPrefix} Missing required bucket configuration for {FileSystemName}.",
+                    AWSS3Localization.LogPrefix,
+                    AWSS3FileSystemOptions.MediaFileSystemName);
+                throw new InvalidOperationException(
+                    $"{AWSS3Localization.LogPrefix} Missing required bucket configuration for {AWSS3FileSystemOptions.MediaFileSystemName}.");
             }
 
             try

@@ -1,4 +1,6 @@
-﻿using Amazon.S3;
+#nullable enable
+
+using Amazon.S3;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;
@@ -109,8 +111,13 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         /// <summary>
         /// Applies updated options when configuration changes are detected.
         /// </summary>
-        private void OptionsOnChange(AWSS3FileSystemOptions options, string name)
+        private void OptionsOnChange(AWSS3FileSystemOptions options, string? name)
         {
+            if (name is null)
+            {
+                return;
+            }
+
             _fileSystems.TryUpdate(name, _ => CreateInstance(options));
         }
     }

@@ -1,3 +1,5 @@
+#nullable enable
+
 using AF.Umbraco.S3.Media.Storage.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -90,7 +92,7 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
             }
 
             IFormCollection form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
-            IFormFile invalidFile = null;
+            IFormFile? invalidFile = null;
 
             foreach (IFormFile file in form.Files.Where(RequiresImageSharpValidation))
             {
