@@ -177,6 +177,24 @@ public sealed class AWSS3CacheRetentionHostedServiceTests
         Assert.Equal([null, "cache/b-new.webp"], markers);
     }
 
+    /// <summary>
+    /// Verifies that the retry delay starts at one minute, doubles after each consecutive failure, and is capped at the
+    /// sweep interval.
+    /// </summary>
+    [Fact]
+    public void GetRetryDelay_DoublesAndIsCappedAtInterval()
+    {
+        TimeSpan interval = TimeSpan.FromHours(12);
+
+        Assert.Equal(TimeSpan.FromMinutes(1), AWSS3CacheRetentionHostedService.GetRetryDelay(1, interval));
+        Assert.Equal(TimeSpan.FromMinutes(2), AWSS3CacheRetentionHostedService.GetRetryDelay(2, interval));
+        Assert.Equal(TimeSpan.FromMinutes(8), AWSS3CacheRetentionHostedService.GetRetryDelay(4, interval));
+        Assert.Equal(TimeSpan.FromMinutes(512), AWSS3CacheRetentionHostedService.GetRetryDelay(10, interval));
+        Assert.Equal(interval, AWSS3CacheRetentionHostedService.GetRetryDelay(11, interval));
+        Assert.Equal(interval, AWSS3CacheRetentionHostedService.GetRetryDelay(int.MaxValue, interval));
+        Assert.Equal(TimeSpan.FromSeconds(30), AWSS3CacheRetentionHostedService.GetRetryDelay(1, TimeSpan.FromSeconds(30)));
+    }
+
     private static ListObjectsResponse V1Page(bool truncated, params (string Key, int AgeDays)[] objects) =>
         new()
         {
