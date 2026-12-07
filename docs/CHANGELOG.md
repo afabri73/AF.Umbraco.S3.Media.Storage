@@ -34,6 +34,10 @@
 - Changed the release workflow to install the .NET 9 SDK alongside .NET 10, so the `net9.0` tests run on the .NET 9 runtime.
 - Documented the minimal IAM policy for the media bucket and added a warning against enabling `CacheRetention:TestModeEnable` in production.
 - Deprecated `AWSS3ScopedCacheKey` with `[Obsolete]`. The package never registered it (the S3 image cache uses `AWSS3ScopedCacheHash`); it stays available for sites that register it themselves and will be removed in a future major version.
+- Fixed the filesystem constructor reporting a missing `BucketName` as a null `contentTypeProvider`; the exception now names `options` and `BucketName`.
+- Fixed `GetRelativePath` for absolute URLs: the scheme and host are now removed before the media root and bucket prefix, so `BucketHostName` URLs resolve to the media-relative path. Protocol stripping no longer depends on whether the bucket name starts with `http`.
+- Fixed the `GetFiles` extension filter being case-sensitive, which skipped files such as `photo.JPG` for `*.jpg`.
+- Fixed `AWSS3ScopedCacheHash` always removing a fixed `media/` segment: it now removes the configured `Umbraco:CMS:Global:UmbracoMediaPath`, so media deletes also clean the ImageSharp cache on sites with a custom media path. On those sites existing transformed images are regenerated once under the new keys; the default `~/media` layout is unchanged.
 
 ## 1.4.2 - 2026-09-08
 
