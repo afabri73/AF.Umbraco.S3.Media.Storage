@@ -26,15 +26,15 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
     public class AWSS3FileSystemMiddleware : IMiddleware
     {
         /// <summary>
-        /// Gets the name used by this component.
+        /// Name of the filesystem options served by the middleware.
         /// </summary>
         private readonly string _name;
         /// <summary>
-        /// Gets the file system provider used by this component.
+        /// Provider of the S3 filesystem that resolves request paths to object keys.
         /// </summary>
         private readonly IAWSS3FileSystemProvider _fileSystemProvider;
         /// <summary>
-        /// Gets the root path used by this component.
+        /// Absolute virtual path served by the middleware, for example <c>/media</c>.
         /// </summary>
         private string _rootPath;
         /// <summary>
@@ -43,15 +43,15 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// </summary>
         private string _containerRootPath;
         /// <summary>
-        /// Gets the bucket name used by this component.
+        /// Name of the bucket that stores the served objects.
         /// </summary>
         private readonly string _bucketName;
         /// <summary>
-        /// Handles the from days operation.
+        /// <c>Cache-Control</c> max-age sent with media responses.
         /// </summary>
         private readonly TimeSpan? _maxAge = TimeSpan.FromDays(7);
         /// <summary>
-        /// Gets the s 3 client used by this component.
+        /// S3 client used to read object metadata and content.
         /// </summary>
         private readonly IAmazonS3 _s3Client;
         /// <summary>
@@ -141,9 +141,9 @@ namespace AF.Umbraco.S3.Media.Storage.Middlewares
         /// <summary>
         /// Invokes the middleware pipeline for the current request.
         /// </summary>
-        /// <param name="context">The context.</param>
-        /// <param name="next">The next.</param>
-        /// <returns>The result of the operation.</returns>
+        /// <param name="context">The current HTTP context.</param>
+        /// <param name="next">The next middleware, invoked for requests the middleware does not serve.</param>
+        /// <returns>A task that completes when the response is written or the next middleware returns.</returns>
         public Task InvokeAsync(HttpContext context, RequestDelegate next)
         {
             if (context == null) throw new ArgumentNullException(nameof(context));

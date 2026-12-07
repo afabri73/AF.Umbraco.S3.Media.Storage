@@ -11,10 +11,10 @@ namespace AF.Umbraco.S3.Media.Storage.Resolvers
     class MimeTypeResolver : IMimeTypeResolver
     {
         /// <summary>
-        /// Gets the name used by this component.
+        /// Resolves the MIME type of a file from its extension.
         /// </summary>
-        /// <param name="filename">The filename.</param>
-        /// <returns>The result of the operation.</returns>
+        /// <param name="filename">The file name or path.</param>
+        /// <returns>The MIME type, or <c>application/octet-stream</c> when the extension is unknown.</returns>
         public string Resolve(string filename)
         {
             new FileExtensionContentTypeProvider().TryGetContentType(filename, out string? contentType);

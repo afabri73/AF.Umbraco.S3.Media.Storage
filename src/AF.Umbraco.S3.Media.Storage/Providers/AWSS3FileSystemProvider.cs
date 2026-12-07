@@ -19,31 +19,31 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
     class AWSS3FileSystemProvider : IAWSS3FileSystemProvider
     {
         /// <summary>
-        /// Handles the new operation.
+        /// Filesystem instances by options name, rebuilt when their options change.
         /// </summary>
         private readonly ConcurrentDictionary<string, IAWSS3FileSystem> _fileSystems = new();
         /// <summary>
-        /// Gets the s 3 client used by this component.
+        /// S3 client shared by every filesystem instance.
         /// </summary>
         private readonly IAmazonS3 _S3Client;
         /// <summary>
-        /// Gets the options monitor used by this component.
+        /// Named filesystem options, monitored for changes.
         /// </summary>
         private readonly IOptionsMonitor<AWSS3FileSystemOptions> _optionsMonitor;
         /// <summary>
-        /// Gets the hosting environment used by this component.
+        /// Hosting environment used to resolve virtual paths.
         /// </summary>
         private readonly IHostingEnvironment _hostingEnvironment;
         /// <summary>
-        /// Gets the logger factory used by this component.
+        /// Factory of the loggers given to filesystem instances.
         /// </summary>
         private readonly ILoggerFactory _loggerFactory;
         /// <summary>
-        /// Gets the file extension content type provider used by this component.
+        /// Content type provider given to filesystem instances.
         /// </summary>
         private readonly FileExtensionContentTypeProvider _fileExtensionContentTypeProvider;
         /// <summary>
-        /// Gets the mime type resolver used by this component.
+        /// MIME type resolver given to filesystem instances.
         /// </summary>
         private readonly IMimeTypeResolver _mimeTypeResolver;
         /// <summary>
@@ -78,10 +78,11 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         }
 
         /// <summary>
-        /// Gets file System.
+        /// Returns the filesystem for a named options set, creating it on first use.
         /// </summary>
-        /// <param name="name">The name.</param>
-        /// <returns>The result of the operation.</returns>
+        /// <param name="name">The options name, for example <see cref="AWSS3FileSystemOptions.MediaFileSystemName" />.</param>
+        /// <returns>The cached filesystem instance.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="name" /> is <see langword="null" />.</exception>
         public IAWSS3FileSystem GetFileSystem(string name)
         {
             if (name == null) throw new ArgumentNullException(nameof(name));

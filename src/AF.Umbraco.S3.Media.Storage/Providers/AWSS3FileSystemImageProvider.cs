@@ -25,23 +25,23 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         /// </summary>
         private readonly string _name;
         /// <summary>
-        /// Gets the bucket name used by this component.
+        /// Name of the bucket that stores the source images.
         /// </summary>
         private string _bucketName;
         /// <summary>
-        /// Gets the file system provider used by this component.
+        /// Provider of the S3 filesystem that resolves request paths to object keys.
         /// </summary>
         private readonly IAWSS3FileSystemProvider _fileSystemProvider;
         /// <summary>
-        /// Gets the root path used by this component.
+        /// Absolute virtual path of the media root, for example <c>/media</c>.
         /// </summary>
         private string _rootPath;
         /// <summary>
-        /// Gets the format utilities used by this component.
+        /// ImageSharp format utilities used to recognize supported image extensions.
         /// </summary>
         private readonly FormatUtilities _formatUtilities;
         /// <summary>
-        /// Gets the s 3 client used by this component.
+        /// S3 client used to read source object metadata.
         /// </summary>
         private readonly IAmazonS3 _s3Client;
 
@@ -53,7 +53,7 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         /// <summary>
         /// Initializes a new instance of the <see cref="AWSS3FileSystemImageProvider" /> class.
         /// </summary>
-        /// <param name="options">The options.</param>
+        /// <param name="options">The named filesystem options.</param>
         /// <param name="fileSystemProvider">The file system provider.</param>
         /// <param name="hostingEnvironment">The hosting environment.</param>
         /// <param name="formatUtilities">The format utilities.</param>
@@ -65,20 +65,16 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         /// <summary>
         /// Creates a new instance of <see cref="AWSS3FileSystemImageProvider" />.
         /// </summary>
-        /// <param name="name">The name.</param>
-        /// <param name="options">The options.</param>
-        /// <param name="fileSystemProvider">The file system provider.</param>
-        /// <param name="hostingEnvironment">The hosting environment.</param>
-        /// <param name="formatUtilities">The format utilities.</param>
-        /// <exception cref="System.ArgumentNullException">optionsFactory
-        /// or.
-        /// hostingEnvironment.
-        /// or.
-        /// name.
-        /// or.
-        /// fileSystemProvider.
-        /// or.
-        /// formatUtilities</exception>
+        /// <param name="name">The name of the filesystem options to use.</param>
+        /// <param name="options">The named filesystem options.</param>
+        /// <param name="fileSystemProvider">The provider of the S3 filesystem that stores the source images.</param>
+        /// <param name="hostingEnvironment">The hosting environment used to resolve the media virtual path.</param>
+        /// <param name="formatUtilities">ImageSharp format utilities used to recognize supported image extensions.</param>
+        /// <param name="s3Client">The S3 client used to read source object metadata.</param>
+        /// <exception cref="System.ArgumentNullException">
+        /// <paramref name="name" />, <paramref name="options" />, <paramref name="hostingEnvironment" />,
+        /// <paramref name="fileSystemProvider" />, or <paramref name="formatUtilities" /> is <see langword="null" />.
+        /// </exception>
         protected AWSS3FileSystemImageProvider(string name, IOptionsMonitor<AWSS3FileSystemOptions> options, IAWSS3FileSystemProvider fileSystemProvider, IHostingEnvironment hostingEnvironment, FormatUtilities formatUtilities, IAmazonS3 s3Client)
         {
             if (options == null) throw new ArgumentNullException(nameof(options));
@@ -100,7 +96,7 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         /// <summary>
         /// Determines whether the request targets a supported image extension.
         /// </summary>
-        /// <param name="context">The context.</param>
+        /// <param name="context">The current HTTP context.</param>
         /// <returns><see langword="true" /> when the request contains a supported extension; otherwise, <see langword="false" />.</returns>
         public bool IsValidRequest(HttpContext context)
         {
@@ -112,7 +108,7 @@ namespace AF.Umbraco.S3.Media.Storage.Providers
         /// <summary>
         /// Resolves an existing S3 object for ImageSharp processing.
         /// </summary>
-        /// <param name="context">The context.</param>
+        /// <param name="context">The current HTTP context.</param>
         /// <returns>A resolver for an existing object, or <see langword="null" /> when S3 returns HTTP 404.</returns>
         /// <remarks>Authorization failures are propagated so IAM configuration errors remain observable.</remarks>
         public Task<IImageResolver> GetAsync(HttpContext context)

@@ -21,10 +21,8 @@ namespace AF.Umbraco.S3.Media.Storage.Extensions
         /// <returns>
         /// The <see cref="IUmbracoBuilder" />.
         /// </returns>
-        /// <exception cref="System.ArgumentNullException">builder
-        /// or.
-        /// name</exception>
-        /// <exception cref="System.ArgumentException">Value cannot be null or whitespace. - path</exception>
+        /// <exception cref="System.ArgumentNullException"><paramref name="builder" /> or <paramref name="name" /> is <see langword="null" />.</exception>
+        /// <exception cref="System.ArgumentException"><paramref name="path" /> is empty or whitespace.</exception>
         public static IUmbracoBuilder AddAWSS3FileSystem(this IUmbracoBuilder builder, string name, string path)
         {
             if (builder == null) throw new ArgumentNullException(nameof(builder));
@@ -55,12 +53,8 @@ namespace AF.Umbraco.S3.Media.Storage.Extensions
         /// <returns>
         /// The <see cref="IUmbracoBuilder" />.
         /// </returns>
-        /// <exception cref="System.ArgumentNullException">builder
-        /// or.
-        /// name.
-        /// or.
-        /// configure</exception>
-        /// <exception cref="System.ArgumentException">Value cannot be null or whitespace. - path</exception>
+        /// <exception cref="System.ArgumentNullException"><paramref name="builder" />, <paramref name="name" />, or <paramref name="configure" /> is <see langword="null" />.</exception>
+        /// <exception cref="System.ArgumentException"><paramref name="path" /> is empty or whitespace.</exception>
         public static IUmbracoBuilder AddAWSS3FileSystem(this IUmbracoBuilder builder, string name, string path, Action<AWSS3FileSystemOptions> configure)
         {
             if (builder == null) throw new ArgumentNullException(nameof(builder));
@@ -88,12 +82,8 @@ namespace AF.Umbraco.S3.Media.Storage.Extensions
         /// <returns>
         /// The <see cref="IUmbracoBuilder" />.
         /// </returns>
-        /// <exception cref="System.ArgumentNullException">builder
-        /// or.
-        /// name.
-        /// or.
-        /// configure</exception>
-        /// <exception cref="System.ArgumentException">Value cannot be null or whitespace. - path</exception>
+        /// <exception cref="System.ArgumentNullException"><paramref name="builder" />, <paramref name="name" />, or <paramref name="configure" /> is <see langword="null" />.</exception>
+        /// <exception cref="System.ArgumentException"><paramref name="path" /> is empty or whitespace.</exception>
         public static IUmbracoBuilder AddAWSS3FileSystem(this IUmbracoBuilder builder, string name, string path, Action<AWSS3FileSystemOptions, IServiceProvider> configure)
         {
             if (builder == null) throw new ArgumentNullException(nameof(builder));

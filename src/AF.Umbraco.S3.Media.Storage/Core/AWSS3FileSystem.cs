@@ -26,11 +26,11 @@ namespace AF.Umbraco.S3.Media.Storage.Core
     public class AWSS3FileSystem : IAWSS3FileSystem
     {
         /// <summary>
-        /// Gets the content type provider used by this component.
+        /// Content type provider used to map file extensions to MIME types.
         /// </summary>
         private readonly IContentTypeProvider _contentTypeProvider;
         /// <summary>
-        /// Gets the s 3 client used by this component.
+        /// S3 client shared by all filesystem operations.
         /// </summary>
         private readonly IAmazonS3 _S3Client;
         /// <summary>
@@ -56,19 +56,19 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// </summary>
         private readonly long _inMemoryBufferLimitBytes;
         /// <summary>
-        /// Gets the bucket name used by this component.
+        /// Name of the bucket that stores media and cache objects.
         /// </summary>
         private readonly string _bucketName;
         /// <summary>
-        /// Gets the root path used by this component.
+        /// Absolute virtual path of the filesystem root, for example <c>/media</c>.
         /// </summary>
         private readonly string _rootPath;
         /// <summary>
-        /// Gets the logger used by this component.
+        /// Logger for S3 failures, invalid uploads, and legacy-key fallbacks.
         /// </summary>
         protected readonly ILogger<AWSS3FileSystem> _logger;
         /// <summary>
-        /// Gets the mime type resolver used by this component.
+        /// Resolver of the <c>Content-Type</c> stored with uploaded objects.
         /// </summary>
         private readonly IMimeTypeResolver _mimeTypeResolver;
         /// <summary>
@@ -76,19 +76,19 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// </summary>
         private readonly IHttpContextAccessor _httpContextAccessor;
         /// <summary>
-        /// Gets the canned acl used by this component.
+        /// Canned ACL sent with uploads, or <see langword="null" /> to send none.
         /// </summary>
         private readonly S3CannedACL _cannedACL;
         /// <summary>
-        /// Gets the server side encryption method used by this component.
+        /// Server-side encryption requested for uploads, or <see langword="null" /> for the bucket default.
         /// </summary>
         private readonly ServerSideEncryptionMethod _serverSideEncryptionMethod;
         /// <summary>
-        /// Gets the delimiter used by this component.
+        /// Separator of S3 key segments.
         /// </summary>
         protected const string Delimiter = "/";
         /// <summary>
-        /// Gets the batch size used by this component.
+        /// Maximum number of keys in one <c>DeleteObjects</c> request, as limited by S3.
         /// </summary>
         protected const int BatchSize = 1000;
 
@@ -139,10 +139,11 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Gets s3 Client.
+        /// Returns the S3 client used for the specified path.
         /// </summary>
-        /// <param name="path">The path.</param>
-        /// <returns>The result of the operation.</returns>
+        /// <param name="path">The media path; every path uses the same client.</param>
+        /// <returns>The shared S3 client.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="path" /> is <see langword="null" />.</exception>
         public IAmazonS3 GetS3Client(string path)
         {
             if (path == null) throw new ArgumentNullException(nameof(path));
@@ -151,7 +152,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Ensures url Separator Char.
+        /// Replaces backslashes with URL slashes.
         /// </summary>
         private static string EnsureUrlSeparatorChar(string path)
         {
@@ -161,10 +162,10 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Gets directories.
+        /// Lists the direct subdirectories of a media directory, as S3 common prefixes.
         /// </summary>
-        /// <param name="path">The path.</param>
-        /// <returns>The result of the operation.</returns>
+        /// <param name="path">The media directory; empty for the root.</param>
+        /// <returns>The subdirectory paths relative to the media root.</returns>
         public IEnumerable<string> GetDirectories(string path)
         {
             if (string.IsNullOrEmpty(path))
@@ -185,19 +186,21 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Deletes directory.
+        /// Deletes every object under a media directory, with its mirrored and ImageSharp cache entries.
         /// </summary>
-        /// <param name="path">The path.</param>
+        /// <param name="path">The media directory.</param>
+        /// <exception cref="AWSS3UserAlertException">S3 rejected the delete.</exception>
         public void DeleteDirectory(string path)
         {
             DeleteDirectory(path, false);
         }
 
         /// <summary>
-        /// Deletes directory.
+        /// Deletes every object under a media directory, with its mirrored and ImageSharp cache entries.
         /// </summary>
-        /// <param name="path">The path.</param>
-        /// <param name="recursive">The recursive.</param>
+        /// <param name="path">The media directory.</param>
+        /// <param name="recursive">Ignored: S3 prefixes are always deleted with all nested objects.</param>
+        /// <exception cref="AWSS3UserAlertException">S3 rejected the delete.</exception>
         public void DeleteDirectory(string path, bool recursive)
         {
             try
@@ -225,7 +228,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Determines whether an S3 directory prefix contains at least one object.
         /// </summary>
-        /// <param name="path">The path.</param>
+        /// <param name="path">The media path, relative to the media root or including it.</param>
         /// <returns><see langword="true" /> when the prefix contains an object; otherwise, <see langword="false" />.</returns>
         /// <exception cref="FileNotFoundException">S3 reports that the bucket or prefix does not exist.</exception>
         public bool DirectoryExists(string path)
@@ -242,21 +245,30 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Adds file.
+        /// Uploads a media file, replacing any existing object, and mirrors supported images to the cache prefix.
         /// </summary>
-        /// <param name="path">The path.</param>
-        /// <param name="stream">The stream.</param>
+        /// <param name="path">The media path.</param>
+        /// <param name="stream">The file content; it is not closed.</param>
+        /// <exception cref="AWSS3InvalidImageException">The content is not a valid image for its extension.</exception>
+        /// <exception cref="AWSS3UserAlertException">S3 rejected the upload.</exception>
         public void AddFile(string path, Stream stream)
         {
             AddFile(path, stream, true);
         }
 
         /// <summary>
-        /// Adds file.
+        /// Uploads a media file and mirrors supported images to the cache prefix.
         /// </summary>
-        /// <param name="path">The path.</param>
-        /// <param name="stream">The stream.</param>
-        /// <param name="overrideIfExists">The overrideIfExists.</param>
+        /// <remarks>
+        /// Content is buffered in memory up to <see cref="AWSS3FileSystemOptions.InMemoryBufferLimitMB" />, otherwise in a
+        /// temporary file, and raster images are validated before upload.
+        /// </remarks>
+        /// <param name="path">The media path.</param>
+        /// <param name="stream">The file content; it is not closed.</param>
+        /// <param name="overrideIfExists"><see langword="false" /> to fail when an object already exists at <paramref name="path" />.</param>
+        /// <exception cref="InvalidOperationException">An object exists and <paramref name="overrideIfExists" /> is <see langword="false" />.</exception>
+        /// <exception cref="AWSS3InvalidImageException">The content is not a valid image for its extension.</exception>
+        /// <exception cref="AWSS3UserAlertException">S3 rejected the upload.</exception>
         public void AddFile(string path, Stream stream, bool overrideIfExists)
         {
             if (!overrideIfExists && FileExists(path))
@@ -278,12 +290,15 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Adds file.
+        /// Uploads a file from the local disk and mirrors it to the cache prefix.
         /// </summary>
-        /// <param name="path">The path.</param>
-        /// <param name="physicalPath">The physicalPath.</param>
-        /// <param name="overrideIfExists">The overrideIfExists.</param>
-        /// <param name="copy">The copy.</param>
+        /// <param name="path">The media path.</param>
+        /// <param name="physicalPath">The path of the local file to upload.</param>
+        /// <param name="overrideIfExists"><see langword="false" /> to fail when an object already exists at <paramref name="path" />.</param>
+        /// <param name="copy">Ignored: the local file is always left in place.</param>
+        /// <exception cref="InvalidOperationException">An object exists and <paramref name="overrideIfExists" /> is <see langword="false" />.</exception>
+        /// <exception cref="AWSS3InvalidImageException">The file is not a valid image for its extension.</exception>
+        /// <exception cref="AWSS3UserAlertException">S3 rejected the upload.</exception>
         public void AddFile(string path, string physicalPath, bool overrideIfExists = true, bool copy = false)
         {
             if (!overrideIfExists && FileExists(path))
@@ -326,8 +341,9 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Validates image If Needed.
+        /// Validates raster images with ImageSharp before upload; other file types and SVG are not checked.
         /// </summary>
+        /// <exception cref="AWSS3InvalidImageException">The content is not a valid image.</exception>
         private void ValidateImageIfNeeded(string path, Stream stream)
         {
             var contentType = _mimeTypeResolver.Resolve(path);
@@ -372,7 +388,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Gets localized Message.
+        /// Formats a localized message in the culture of the current backoffice request.
         /// </summary>
         private string GetLocalizedMessage(string key, params object[] args)
         {
@@ -381,8 +397,9 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Adds file From Stream.
+        /// Uploads the stream to the media key of <paramref name="path" /> from its start.
         /// </summary>
+        /// <exception cref="AWSS3UserAlertException">S3 rejected the upload.</exception>
         private void AddFileFromStream(string path, Stream inputStream)
         {
             if (inputStream.CanSeek)
@@ -426,21 +443,25 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Gets files.
+        /// Lists the files directly inside a media directory.
         /// </summary>
-        /// <param name="path">The path.</param>
-        /// <returns>The result of the operation.</returns>
+        /// <param name="path">The media directory.</param>
+        /// <returns>The file paths relative to the media root.</returns>
         public IEnumerable<string> GetFiles(string path)
         {
             return GetFiles(path, "*.*");
         }
 
         /// <summary>
-        /// Gets files.
+        /// Lists the files directly inside a media directory that match a simple wildcard filter.
         /// </summary>
-        /// <param name="path">The path.</param>
-        /// <param name="filter">The filter.</param>
-        /// <returns>The result of the operation.</returns>
+        /// <remarks>
+        /// The file name part of <paramref name="filter" /> is matched as an S3 key prefix (case-sensitive) and the extension
+        /// is compared without regard to case; <c>*.*</c> returns every file.
+        /// </remarks>
+        /// <param name="path">The media directory.</param>
+        /// <param name="filter">A filter such as <c>*.jpg</c> or <c>photo*.*</c>.</param>
+        /// <returns>The matching file paths relative to the media root.</returns>
         public IEnumerable<string> GetFiles(string path, string filter)
         {
             path = ResolveBucketPath(path, true);
@@ -474,7 +495,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// Objects up to <see cref="AWSS3FileSystemOptions.InMemoryBufferLimitMB" /> are buffered in memory; larger
         /// objects are buffered in a temporary file deleted when the returned stream is closed.
         /// </remarks>
-        /// <param name="path">The path.</param>
+        /// <param name="path">The media path, relative to the media root or including it.</param>
         /// <returns>A readable stream positioned at the beginning of the object content.</returns>
         /// <exception cref="FileNotFoundException">S3 reports that the object does not exist.</exception>
         public Stream OpenFile(string path) =>
@@ -589,7 +610,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Deletes the specified S3 object and its associated cache entries.
         /// </summary>
-        /// <param name="path">The path.</param>
+        /// <param name="path">The media path, relative to the media root or including it.</param>
         /// <remarks>Cache cleanup failures after a successful delete are logged as warnings and not rethrown.</remarks>
         /// <exception cref="AWSS3UserAlertException">The object could not be deleted.</exception>
         public void DeleteFile(string path)
@@ -632,7 +653,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Determines whether the specified S3 object exists.
         /// </summary>
-        /// <param name="path">The path.</param>
+        /// <param name="path">The media path, relative to the media root or including it.</param>
         /// <returns><see langword="true" /> when the object exists; otherwise, <see langword="false" />.</returns>
         /// <remarks>Authorization failures are propagated and are not treated as missing objects.</remarks>
         public bool FileExists(string path)
@@ -744,10 +765,10 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Gets full Path.
+        /// Returns the path unchanged: objects have no local full path.
         /// </summary>
-        /// <param name="path">The path.</param>
-        /// <returns>The result of the operation.</returns>
+        /// <param name="path">The media path.</param>
+        /// <returns><paramref name="path" />.</returns>
         public string GetFullPath(string path)
         {
             return path;
@@ -757,7 +778,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// Gets the public URL for the specified path, prepending the configured
         /// CDN hostname if available.
         /// </summary>
-        /// <param name="path">The path.</param>
+        /// <param name="path">The media path, relative to the media root or including it.</param>
         /// <returns>The full public URL for the media file.</returns>
         public string GetUrl(string path)
         {
@@ -774,7 +795,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Gets the last-modified timestamp reported by S3 for the specified object.
         /// </summary>
-        /// <param name="path">The path.</param>
+        /// <param name="path">The media path, relative to the media root or including it.</param>
         /// <returns>The last-modified timestamp.</returns>
         /// <exception cref="FileNotFoundException">S3 reports that the object does not exist.</exception>
         public DateTimeOffset GetLastModified(string path)
@@ -786,7 +807,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Gets the best available creation timestamp for the specified object.
         /// </summary>
-        /// <param name="path">The path.</param>
+        /// <param name="path">The media path, relative to the media root or including it.</param>
         /// <returns>The S3 last-modified timestamp because S3 does not expose an object creation timestamp.</returns>
         /// <exception cref="FileNotFoundException">S3 reports that the object does not exist.</exception>
         public DateTimeOffset GetCreated(string path)
@@ -798,7 +819,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         /// <summary>
         /// Gets the content length reported by S3 for the specified object.
         /// </summary>
-        /// <param name="path">The path.</param>
+        /// <param name="path">The media path, relative to the media root or including it.</param>
         /// <returns>The object size in bytes.</returns>
         /// <exception cref="FileNotFoundException">S3 reports that the object does not exist.</exception>
         public long GetSize(string path)
@@ -882,10 +903,10 @@ namespace AF.Umbraco.S3.Media.Storage.Core
             Execute(client => request(client).ConfigureAwait(false).GetAwaiter().GetResult());
 
         /// <summary>
-        /// Gets the name used by this component.
+        /// Runs a <c>ListObjects</c> request and follows its continuation markers until every page is read.
         /// </summary>
-        /// <param name="request">The initial list request.</param>
-        /// <returns>An enumeration of paged S3 list responses.</returns>
+        /// <param name="request">The initial list request; its <c>Marker</c> is updated between pages.</param>
+        /// <returns>An enumeration of paged S3 list responses, requested lazily.</returns>
         protected virtual IEnumerable<ListObjectsResponse> ExecuteWithContinuation(ListObjectsRequest request)
         {
 
@@ -901,7 +922,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Deletes objects By Prefix.
+        /// Deletes every object under an S3 prefix in batches of <see cref="BatchSize" />; an empty prefix is ignored.
         /// </summary>
         private void DeleteObjectsByPrefix(string prefix)
         {
@@ -934,7 +955,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Creates user Alert Exception.
+        /// Logs an S3 failure with its context and wraps it in a localized exception for the backoffice user.
         /// </summary>
         private AWSS3UserAlertException CreateUserAlertException(string localizedMessageKey, string operation, string path, Exception ex)
         {
@@ -956,7 +977,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Adds mirrored Cache From Stream.
+        /// Writes a copy of a supported image under the cache prefix; other files are skipped.
         /// </summary>
         private void AddMirroredCacheFromStream(string path, Stream inputStream)
         {
@@ -985,7 +1006,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Adds mirrored Cache From Physical.
+        /// Writes a copy of a local file under the cache prefix.
         /// </summary>
         private void AddMirroredCacheFromPhysical(string path, string physicalPath)
         {
@@ -1003,7 +1024,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Deletes mirrored Cache Object By Source Path.
+        /// Deletes the mirrored cache copy of a source object key.
         /// </summary>
         private void DeleteMirroredCacheObjectBySourcePath(string sourcePath)
         {
@@ -1036,7 +1057,7 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Gets keys By Prefix.
+        /// Lists every object key under an S3 prefix; an empty prefix returns no keys.
         /// </summary>
         private IEnumerable<string> GetKeysByPrefix(string prefix)
         {
@@ -1057,7 +1078,8 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Deletes image Cache By Source Path.
+        /// Deletes the ImageSharp transformed images of a source object under the configured cache prefix and, when
+        /// <see cref="AWSS3FileSystemOptions.DeleteLegacyCachePrefixes" /> is enabled, under the legacy fixed prefixes.
         /// </summary>
         private void DeleteImageCacheBySourcePath(string sourcePath)
         {
@@ -1256,8 +1278,9 @@ namespace AF.Umbraco.S3.Media.Storage.Core
         }
 
         /// <summary>
-        /// Attempts to detect Mime Type.
+        /// Detects SVG and common raster formats from the first bytes of a seekable stream, restoring its position.
         /// </summary>
+        /// <returns>The detected MIME type, or <see langword="null" /> when unknown or the stream cannot seek.</returns>
         private static string TryDetectMimeType(Stream inputStream)
         {
             if (!inputStream.CanSeek)
@@ -1346,7 +1369,8 @@ namespace AF.Umbraco.S3.Media.Storage.Core
                 || extension.Equals(".avif", StringComparison.OrdinalIgnoreCase);
         }
         /// <summary>
-        /// Resolves ui Culture.
+        /// Resolves the culture of localized messages from the current request: UI culture headers, user claims, the
+        /// backoffice user language, then <c>Accept-Language</c>; outside a request, the current UI culture.
         /// </summary>
         private CultureInfo ResolveUiCulture()
         {
