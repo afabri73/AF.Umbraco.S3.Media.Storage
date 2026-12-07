@@ -49,7 +49,7 @@ Thanks to community contributors:
 - **Browser cache:** `BrowserCacheMaxAgeDays` sets the `Cache-Control` max-age of media served directly from S3 (default 7 days).
 - **Security and packaging:** smoke endpoints require the Development environment; the minimal IAM policy is documented; the package ships Source Link and a symbol package; CI runs on every pull request; the package code has nullable reference types enabled and complete XML documentation.
 
-`AWSS3ScopedCacheKey` is deprecated and will be removed in a future major version. See the [changelog](docs/CHANGELOG.md) for the full list.
+`AWSS3ScopedCacheKey` is deprecated and will be removed in a future major version. See the [changelog](https://github.com/afabri73/AF.Umbraco.S3.Media.Storage/blob/main/docs/CHANGELOG.md) for the full list.
 
 ### Upgrading from 1.4.x
 
@@ -216,7 +216,7 @@ Example that enables `ListObjectsV2` and a 30-day browser cache:
 }
 ```
 
-See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the details of each setting.
+See [docs/CONFIGURATION.md](https://github.com/afabri73/AF.Umbraco.S3.Media.Storage/blob/main/docs/CONFIGURATION.md) for the details of each setting.
 
 For public/open-source repositories, keep placeholders in `appsettings.Development.json` and store real local values in `appsettings.Local.json` (git-ignored).
 

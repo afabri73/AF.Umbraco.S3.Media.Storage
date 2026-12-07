@@ -93,6 +93,7 @@ task deduplication is working.
 
 - XML comments are required for classes, interfaces, methods, functions, and properties across the package codebase.
 - XML comments and technical documentation for new or updated areas must be written in English.
+- Links from the root `README.md` to other repository files must be absolute GitHub URLs (`https://github.com/afabri73/AF.Umbraco.S3.Media.Storage/blob/main/...`): the README is shipped in the NuGet package, and nuget.org does not resolve relative links.
 - Prefer explicit XML comments over `<inheritdoc />` to keep implementation details self-contained for long-term maintenance.
 
 <!-- DOCSYNC:START -->
