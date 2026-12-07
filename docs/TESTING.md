@@ -49,7 +49,7 @@ The `AWSS3FileSystemImageCacheTests` class verifies that ImageSharp cache lookup
 
 ### Cache Retention Regression
 
-The `AWSS3CacheRetentionHostedServiceTests` class verifies that the background sweep deletes only expired objects under the configured cache prefix, follows `ListObjectsV2` continuation tokens and, by default, V1 markers (using the last key when S3 returns no `NextMarker`), deletes in batches of at most 1,000 keys, does not contact S3 when retention is disabled or `SweepOnThisInstance` is `false`, applies test-mode ages and intervals, and uses `SweepIntervalHours` (default 12 hours) in normal mode.
+The `AWSS3CacheRetentionHostedServiceTests` class verifies that the background sweep deletes only expired objects under the configured cache prefix, follows `ListObjectsV2` continuation tokens and, by default, V1 markers (using the last key when S3 returns no `NextMarker`), deletes in batches of at most 1,000 keys, does not contact S3 when retention is disabled or `SweepOnThisInstance` is `false`, applies test-mode ages and intervals, uses `SweepIntervalHours` (default 12 hours) in normal mode, and doubles the retry delay after consecutive failures up to the sweep interval.
 
 The `AWSS3ObjectListingTests` class verifies that the filesystem uses `ListObjects` (V1) by default and `ListObjectsV2` when `UseListObjectsV2` is enabled, that V1 listings without `NextMarker` continue after the last key instead of repeating the first page, and that V2 listings follow continuation tokens.
 

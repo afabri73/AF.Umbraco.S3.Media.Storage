@@ -30,9 +30,14 @@ namespace AF.Umbraco.S3.Media.Storage.Services
         private const int DeleteBatchSize = 1000;
 
         /// <summary>
-        /// Delay applied after a failed sweep before trying again.
+        /// Delay applied after the first failed sweep; it doubles after each further consecutive failure.
         /// </summary>
         private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(1);
+
+        /// <summary>
+        /// Highest doubling applied to <see cref="RetryDelay" />, which keeps the computed delay from overflowing.
+        /// </summary>
+        private const int MaxRetryDoublings = 20;
 
         /// <summary>
         /// Delay before the first sweep, so the sweep does not compete with application startup.
@@ -94,18 +99,26 @@ namespace AF.Umbraco.S3.Media.Storage.Services
             {
                 await Task.Delay(StartupDelay, _timeProvider, stoppingToken).ConfigureAwait(false);
 
+                int consecutiveFailures = 0;
                 while (!stoppingToken.IsCancellationRequested)
                 {
                     TimeSpan delay;
                     try
                     {
                         await SweepAsync(stoppingToken).ConfigureAwait(false);
+                        consecutiveFailures = 0;
                         delay = GetSettings(_options.Get(AWSS3FileSystemOptions.MediaFileSystemName)).Interval;
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
-                        _logger.LogWarning(ex, "{LogPrefix} Unable to apply S3 cache retention cleanup.", AWSS3Localization.LogPrefix);
-                        delay = RetryDelay;
+                        consecutiveFailures++;
+                        delay = GetRetryDelay(consecutiveFailures, GetSettings(_options.Get(AWSS3FileSystemOptions.MediaFileSystemName)).Interval);
+                        _logger.LogWarning(
+                            ex,
+                            "{LogPrefix} Unable to apply S3 cache retention cleanup (attempt {Attempt}); retrying in {RetryDelay}.",
+                            AWSS3Localization.LogPrefix,
+                            consecutiveFailures,
+                            delay);
                     }
 
                     await Task.Delay(delay, _timeProvider, stoppingToken).ConfigureAwait(false);
@@ -217,6 +230,20 @@ namespace AF.Umbraco.S3.Media.Storage.Services
                 cancellationToken).ConfigureAwait(false);
             batch.Clear();
             return count;
+        }
+
+        /// <summary>
+        /// Computes the delay before retrying a failed sweep: one minute after the first failure, doubling after each
+        /// further consecutive failure, and never longer than the normal sweep interval.
+        /// </summary>
+        /// <param name="consecutiveFailures">The number of consecutive failed sweeps, starting from 1.</param>
+        /// <param name="interval">The normal interval between sweeps, used as the upper bound.</param>
+        /// <returns>The delay before the next attempt.</returns>
+        internal static TimeSpan GetRetryDelay(int consecutiveFailures, TimeSpan interval)
+        {
+            int doublings = Math.Clamp(consecutiveFailures - 1, 0, MaxRetryDoublings);
+            TimeSpan delay = TimeSpan.FromTicks(RetryDelay.Ticks << doublings);
+            return interval > TimeSpan.Zero && delay > interval ? interval : delay;
         }
 
         /// <summary>

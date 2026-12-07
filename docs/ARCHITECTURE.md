@@ -116,7 +116,7 @@ Retention runs in `AWSS3CacheRetentionHostedService`, a background service outsi
 - Each sweep lists the cache prefix page by page (with `ListObjects`, or `ListObjectsV2` when `UseListObjectsV2` is enabled) and deletes expired objects in batches of up to 1,000 keys.
 - If disabled, or if `SweepOnThisInstance` is `false`, the sweep does nothing.
 - If test mode is enabled, it overrides `Enabled` and uses fast sweep/max-age values.
-- A failed sweep is logged as a warning and retried after one minute.
+- A failed sweep is logged as a warning and retried with exponential backoff: after 1 minute, then 2, 4, 8 minutes and so on, never longer than the sweep interval. A successful sweep restores the normal interval.
 - Every instance with `SweepOnThisInstance` enabled runs its own sweep. Deletes are idempotent, so concurrent sweeps are safe but repeat the listing. In load-balanced deployments keep it on one instance, or use an S3 lifecycle rule on the cache prefix.
 
 ## Localization strategy
