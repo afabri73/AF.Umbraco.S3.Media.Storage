@@ -44,6 +44,7 @@
 - Added Source Link repository information, embedded untracked sources, and a `.snupkg` symbol package, with deterministic `ContinuousIntegrationBuild` on GitHub Actions. The release workflow uploads the symbol package with the `.nupkg`.
 - Made `<Version>` the single source of the package version (removed the duplicate `PackageVersion`) and stopped creating a package on every local build (`GeneratePackageOnBuild`); use `dotnet pack` instead.
 - Pinned every GitHub Action to a commit SHA and added Dependabot for GitHub Actions and NuGet, configured to keep the package's Umbraco range, the ImageSharp 3.x line, and each compatibility host's Umbraco major.
+- Rewrote the NuGet description and the README security section: instead of stating that the package introduces no Umbraco advisories, they now say that Umbraco 15 and 16 have reached end of life, remain supported at the community's request, and that sites should run the latest Umbraco patch and plan an upgrade. The description also notes that smoke endpoints need the Development environment.
 
 ## 1.4.2 - 2026-09-08
 
