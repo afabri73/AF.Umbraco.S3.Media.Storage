@@ -223,6 +223,7 @@ public sealed class AWSS3CacheRetentionHostedServiceTests
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
+        /// <inheritdoc />
         public override DateTimeOffset GetUtcNow() => now;
     }
 }

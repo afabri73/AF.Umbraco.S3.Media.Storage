@@ -404,14 +404,24 @@ public sealed class AWSS3FileSystemMiddlewareDeliveryTests : IDisposable
     {
         private int _disposedStreamCount;
 
+        /// <summary>
+        /// Gets the number of metadata requests received.
+        /// </summary>
         public int MetadataRequestCount { get; private set; }
 
+        /// <summary>
+        /// Gets the number of object download requests received.
+        /// </summary>
         public int ObjectRequestCount { get; private set; }
 
+        /// <summary>
+        /// Gets the number of S3 response streams disposed by the code under test.
+        /// </summary>
         public int DisposedStreamCount => _disposedStreamCount;
 
         public (long Start, long End)? LastByteRange { get; private set; }
 
+        /// <inheritdoc />
         public override Task<GetObjectMetadataResponse> GetObjectMetadataAsync(
             GetObjectMetadataRequest request,
             CancellationToken cancellationToken = default)
@@ -428,6 +438,7 @@ public sealed class AWSS3FileSystemMiddlewareDeliveryTests : IDisposable
             return Task.FromResult(response);
         }
 
+        /// <inheritdoc />
         public override Task<GetObjectResponse> GetObjectAsync(
             GetObjectRequest request,
             CancellationToken cancellationToken = default)
@@ -469,6 +480,7 @@ public sealed class AWSS3FileSystemMiddlewareDeliveryTests : IDisposable
     /// </summary>
     private sealed class CancellingStream(byte[] buffer, CancellationTokenSource cancellation, Action onDispose) : TrackingStream(buffer, onDispose)
     {
+        /// <inheritdoc />
         public override ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken cancellationToken = default)
         {
             cancellation.Cancel();

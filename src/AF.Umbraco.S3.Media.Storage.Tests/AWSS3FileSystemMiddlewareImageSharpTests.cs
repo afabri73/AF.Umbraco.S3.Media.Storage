@@ -303,10 +303,13 @@ public sealed class AWSS3FileSystemMiddlewareImageSharpTests
 
     private sealed class StaticOptionsMonitor(AWSS3FileSystemOptions options) : IOptionsMonitor<AWSS3FileSystemOptions>
     {
+        /// <inheritdoc />
         public AWSS3FileSystemOptions CurrentValue => options;
 
+        /// <inheritdoc />
         public AWSS3FileSystemOptions Get(string? name) => options;
 
+        /// <inheritdoc />
         public IDisposable? OnChange(Action<AWSS3FileSystemOptions, string?> listener) => null;
     }
 
@@ -314,14 +317,27 @@ public sealed class AWSS3FileSystemMiddlewareImageSharpTests
         new AnonymousAWSCredentials(),
         RegionEndpoint.USEast1)
     {
+        /// <summary>
+        /// Gets the number of metadata requests received.
+        /// </summary>
         public int MetadataRequestCount { get; private set; }
 
+        /// <summary>
+        /// Gets the number of object download requests received.
+        /// </summary>
         public int ObjectRequestCount { get; private set; }
 
+        /// <summary>
+        /// Gets the key of the last metadata request.
+        /// </summary>
         public string? LastMetadataRequestKey { get; private set; }
 
+        /// <summary>
+        /// Gets the key of the last object download request.
+        /// </summary>
         public string? LastObjectRequestKey { get; private set; }
 
+        /// <inheritdoc />
         public override Task<GetObjectMetadataResponse> GetObjectMetadataAsync(
             GetObjectMetadataRequest request,
             CancellationToken cancellationToken = default)
@@ -347,6 +363,7 @@ public sealed class AWSS3FileSystemMiddlewareImageSharpTests
             return Task.FromResult(response);
         }
 
+        /// <inheritdoc />
         public override Task<GetObjectResponse> GetObjectAsync(
             GetObjectRequest request,
             CancellationToken cancellationToken = default)
@@ -377,8 +394,10 @@ public sealed class AWSS3FileSystemMiddlewareImageSharpTests
 
     private sealed class CustomImageWebProcessor : IImageWebProcessor
     {
+        /// <inheritdoc />
         public IEnumerable<string> Commands { get; } = ["custom"];
 
+        /// <inheritdoc />
         public FormattedImage Process(
             FormattedImage image,
             ILogger logger,
@@ -386,6 +405,7 @@ public sealed class AWSS3FileSystemMiddlewareImageSharpTests
             CommandParser parser,
             CultureInfo culture) => image;
 
+        /// <inheritdoc />
         public bool RequiresTrueColorPixelFormat(
             CommandCollection commands,
             CommandParser parser,
@@ -394,35 +414,48 @@ public sealed class AWSS3FileSystemMiddlewareImageSharpTests
 
     private sealed class TestFileSystemProvider : IAWSS3FileSystemProvider
     {
+        /// <inheritdoc />
         public IAWSS3FileSystem GetFileSystem(string name) => null!;
     }
 
     private sealed class TestHostingEnvironment : IHostingEnvironment
     {
+        /// <inheritdoc />
         public string ApplicationId => "test";
 
+        /// <inheritdoc />
         public string ApplicationPhysicalPath => "/";
 
+        /// <inheritdoc />
         public string ApplicationVirtualPath => "/";
 
+        /// <inheritdoc />
         public string SiteName => "test";
 
+        /// <inheritdoc />
         public string LocalTempPath => "/tmp";
 
+        /// <inheritdoc />
         public bool IsHosted => true;
 
+        /// <inheritdoc />
         public bool IsDebugMode => false;
 
+        /// <inheritdoc />
         public Uri ApplicationMainUrl => new("https://example.com/");
 
+        /// <inheritdoc />
         public string MapPathWebRoot(string path) => path;
 
+        /// <inheritdoc />
         public string MapPathContentRoot(string path) => path;
 
+        /// <inheritdoc />
         public string ToAbsolute(string virtualPath) => virtualPath.StartsWith("~/", StringComparison.Ordinal)
             ? "/" + virtualPath[2..]
             : virtualPath;
 
+        /// <inheritdoc />
         public void EnsureApplicationMainUrl(Uri? currentApplicationUrl)
         {
         }
