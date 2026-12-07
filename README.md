@@ -328,10 +328,13 @@ For full technical documentation:
 
 This repository runs automated secret scanning in GitHub Actions via Gitleaks (`.github/workflows/secret-scan.yml`).
 
-## Security advisory notice
+## Supported Umbraco versions and security
 
-This package does not introduce the known Umbraco advisory `GHSA-69cg-w8vm-h229`, but it can be installed on Umbraco versions that may still include it.  
-For production usage, always install the latest patched Umbraco release in your major/minor line.
+The package supports Umbraco 15, 16, 17, and 18. Umbraco 15 and 16 have reached end of life under [Umbraco's support policy](https://umbraco.com/products/knowledge-center/long-term-support-and-end-of-life/) and no longer receive security fixes from Umbraco. Support for them is kept at the community's request and does not make those Umbraco versions safe to run.
+
+- Install the latest patch of your Umbraco major: older releases, such as Umbraco 15.0.0, are affected by published advisories (for example `GHSA-69cg-w8vm-h229`).
+- Plan an upgrade to a supported Umbraco version, such as Umbraco 17 LTS or later.
+- The package itself declares the minimum compatible version (`15.0.0`); the Umbraco version installed on your site is the one your project references.
 
 ## Attribution request (non-binding)
 
