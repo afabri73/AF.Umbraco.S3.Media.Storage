@@ -17,8 +17,9 @@ updates:
       interval: weekly
     ignore:
       - dependency-name: "Umbraco.Cms.*"
+      # SixLabors 3.3.0 and later enforce a commercial license at build time: stay on 3.2.x.
       - dependency-name: "SixLabors.*"
-        update-types: ["version-update:semver-major"]
+        versions: [">= 3.3.0"]
       - dependency-name: "AWSSDK.*"
         update-types: ["version-update:semver-major"]
     groups:
@@ -26,10 +27,16 @@ updates:
         patterns:
           - "AWSSDK.*"
 
+  # Tests: the project references the package, so Dependabot also sees the package's dependencies here.
+  # Only the test tools are allowed, otherwise this block would update the package without its ignore rules.
   - package-ecosystem: nuget
     directory: /src/AF.Umbraco.S3.Media.Storage.Tests
     schedule:
       interval: weekly
+    allow:
+      - dependency-name: "Microsoft.NET.Test.Sdk"
+      - dependency-name: "xunit*"
+      - dependency-name: "coverlet.*"
     groups:
       test-tools:
         patterns:
