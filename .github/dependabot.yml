@@ -51,6 +51,12 @@ updates:
       - /src/Umbraco.Cms.18.x
     schedule:
       interval: weekly
+    # Directory.Build.targets injects the package ProjectReference into the hosts, so Dependabot also sees
+    # the package's dependencies here: allow only the hosts' own packages.
+    allow:
+      - dependency-name: "Umbraco.Cms"
+      - dependency-name: "Umbraco.Cms.DevelopmentMode.Backoffice"
+      - dependency-name: "Microsoft.ICU.ICU4C.Runtime"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
